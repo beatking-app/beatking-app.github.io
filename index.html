@@ -382,7 +382,7 @@ ol.log li.dm{color:var(--ink)}
     <div class="lbl" style="margin-top:12px">モード</div>
     <div id="mdseg" role="group" aria-label="モード">
       <button data-gmode="normal"><b>通常</b><span>相手の伏せカードなし</span></button>
-      <button data-gmode="set"><b>伏せあり</b><span>相手の罠をかわして削る。ランキング対象外</span></button>
+      <button data-gmode="set"><b>伏せあり</b><span>相手の罠をかわして削る。★8は通常と同じランキング・称号の対象</span></button>
     </div>
   </div>
 </div></div>
@@ -416,6 +416,7 @@ ol.log li.dm{color:var(--ink)}
 // 殴り王のランキング(殴り算と同じ方式)
 // スコア: ★8(RANK_LV)の問題を、戻す・最初から・答えを見る・とばすをせずに続けてクリアした数(最高連続クリア)。殴り算の「むずかしいだけ」と同じ
 //   ★4・★6を遊んでも★8の連続は途切れない(★8に戻ったとき同じ問題から再開すれば続く)
+//   通常・伏せありの両方の★8を数える(TJ決定 2026-12-02)。出題中の問題はモードごとに覚えるので、モードを行き来しても置いてきた問題から再開すれば続く
 // 保存先: window.claude.use('db' / 'user')。claude.ai版はArtifactの共有データ、公開版は hosted_head.html のFirebaseシムが同じ形で差し込む
 // アプリ側から呼ぶもの(どれも window.RK?.xxx() で):
 //   RK.setLevel(lv)     表示上の難易度('4'|'6'|'8')を切り替えたときと起動時
@@ -441,7 +442,12 @@ window.RK = (() => {
   const today = () => { const d = new Date(); return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`; };
 
   // ---- 連続記録(端末に保存) ----
-  const st = Object.assign({ streak: 0, best: 0, bestAt: '', cur: null, curState: null }, ls.get(LS, {}));
+  // lanes: モードごとの出題中の問題 { '': 通常, set: 伏せあり } = { id, s: 'play'|'done'|'fail' }。lane: いまのモード
+  const st = Object.assign({ streak: 0, best: 0, bestAt: '', lanes: {}, lane: '' }, ls.get(LS, {}));
+  if (!st.lanes || typeof st.lanes !== 'object') st.lanes = {};
+  if ('cur' in st) { if (st.cur && !st.lanes['']) st.lanes[''] = { id: st.cur, s: st.curState }; delete st.cur; delete st.curState; }   // 旧形式から移す
+  const laneOf = id => /^g\d+-\d+s$/.test(id) ? 'set' : '';   // 伏せありの生成問題は id の末尾が s(tpl.html の genPuzzle / bankFor)
+  const curP = () => st.lanes[st.lane] || {};
   let name = ls.get(NAME, '');
   const save = () => ls.set(LS, st);
   const listeners = new Set();
@@ -453,20 +459,22 @@ window.RK = (() => {
     id = String(id);
     active = +(lv == null ? level : lv) === RANK_LV && !/^p/.test(id);
     if (!active) { changed(); return; }
-    if (st.cur === id) { changed(); return; }
-    if (st.cur && st.curState === 'play' && st.streak > 0) { st.streak = 0; toast('解かずに次へ進んだので、連続クリアが途切れました'); }
-    st.cur = id; st.curState = 'play';
+    st.lane = laneOf(id);
+    const c = st.lanes[st.lane];
+    if (c && c.id === id) { changed(); return; }
+    if (c && c.s === 'play' && st.streak > 0) { st.streak = 0; toast('解かずに次へ進んだので、連続クリアが途切れました'); }
+    st.lanes[st.lane] = { id, s: 'play' };
     changed();
   }
   function onClear() {
-    if (!active || st.curState !== 'play') return;
-    st.curState = 'done'; st.streak++;
+    const c = curP(); if (!active || c.s !== 'play') return;
+    c.s = 'done'; st.streak++;
     if (st.streak > st.best) { st.best = st.streak; st.bestAt = today(); changed(); push(); }
     else changed();
   }
   function onFail(why) {
-    if (!active || st.curState !== 'play') return;
-    st.curState = 'fail';
+    const c = curP(); if (!active || c.s !== 'play') return;
+    c.s = 'fail';
     if (st.streak > 0) toast(`${why ? why + 'ので、' : ''}連続クリアが途切れました(${st.streak}問)`);
     st.streak = 0;
     changed();
@@ -633,7 +641,7 @@ ol.rk-list .v{font:800 20px "M PLUS Rounded 1c",sans-serif;font-variant-numeric:
         : '<div class="rk-st warn">このアカウントは閲覧のみの権限のため、記録をランキングに登録できません(参加するには、アプリのオーナーから招待してもらう必要があります)。</div>')
       : '';
     return `<h2>🏆 ランキング</h2>
-      <p class="rk-sub">★${RANK_LV}の最高連続クリア数。★${RANK_LV}で一手戻す・最初から・答えを見る・とばす、をすると連続が途切れます(★4・★6を遊んでも途切れません)。</p>
+      <p class="rk-sub">★${RANK_LV}の最高連続クリア数(通常・伏せありどちらでも)。★${RANK_LV}で一手戻す・最初から・答えを見る・とばす、をすると連続が途切れます(★4・★6を遊んでも途切れません)。</p>
       ${rk.note ? `<div class="rk-st warn">${esc(rk.note)}</div>` : ''}
       <div id="rkList">${listHTML()}</div>
       <div class="rk-me">あなた(★${RANK_LV}):現在の連続 <b>${st.streak}</b> 問 ・ 自己ベスト <b>${st.best}</b> 問${st.bestAt ? `<small style="color:var(--mut,#9aa1b9)">(${esc(st.bestAt)})</small>` : ''}</div>
@@ -1407,8 +1415,8 @@ const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 // 難易度は殴り算と同じく選べる。表示は★4/★6/★8、中身は生成器の★3/★4/★5。難易度ごとに出題キューを持つ
 let G={lvl:4,mode:'normal',queues:{3:[],4:[],5:[],s3:[],s4:[],s5:[]},cur:null,hist:[],s:null,sel:null,show:false,job:null,waiting:false};
 const LVL={3:'★4',4:'★6',5:'★8'};
-// ランキング・称号は通常モードのみ。伏せありモードでは RK を見せない
-const RKx=()=>G.mode==='set'?null:window.RK;
+// ランキング・称号は通常・伏せありどちらの★8でも数える(TJ決定 2026-12-02)。出題中の問題は rank.js がモードごとに覚える
+const RKx=()=>window.RK;
 // 問題の列: 通常は 3/4/5、伏せありは s3/s4/s5
 const QK=l=>(G.mode==='set'?'s':'')+l,qkOf=p=>(p.mode==='set'?'s':'')+(p.lv||G.lvl);
 const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
@@ -1441,7 +1449,7 @@ function setLevel(l){
 function setMode(m){
   m=m==='set'?'set':'normal';if(m===G.mode&&G.s)return;
   if(G.cur&&G.s&&G.s.lp>0&&G.cur.id!=='tut'){const k=qkOf(G.cur);(G.queues[k]||=[]).unshift({...G.cur,_s:G.s,_hist:G.hist,_show:G.show})}
-  G.mode=m;if(m==='normal')RKx()?.setLevel?.(LVL[G.lvl].slice(1));
+  G.mode=m;RKx()?.setLevel?.(LVL[G.lvl].slice(1));
   if(G.job&&G.job.qk!==QK(G.lvl))stopGen();
   nextPuzzle();
 }
@@ -1728,7 +1736,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('#board [data-gy]
 // 「ルール」(盤面の「バトルフェイズへ」の行)で、ルールのウィンドウを開く
 function rulesDlg(open){const d=$('rulesDlg');if(!d||d.hidden===!open)return;d.hidden=!open;if(open)$('rulesX')?.focus();else $('rulesBtn')?.focus()}
 document.addEventListener('click',e=>{if(e.target.closest('#rulesBtn'))return rulesDlg(true);if(e.target.id==='rulesDlg'||e.target.closest('#rulesX'))rulesDlg(false)});
-const rkB=()=>G.mode==='set'?'<span class="rk-badge">伏せあり<small>ランキング対象外</small></span>':(RKx()?.badgeHTML()||'').replace('<small> / ','<small>');
+const rkB=()=>(RKx()?.badgeHTML()||'').replace('<small> / ','<small>');
 
 function render(){
   const s=G.s,pz=G.cur;
@@ -1910,7 +1918,7 @@ document.addEventListener('click',e=>{
   if(t.dataset.none)return void choose(t.dataset.none,'none');
   if(t.dataset.id)return clickId(t.dataset.id);
   const id=t.id;
-  if(id==='rkOpen')return window.RK?.open(G.mode==='set'?'いまは伏せありモードです。伏せありの記録はランキングに入りません(通常モードの★8だけが対象です)。':'');
+  if(id==='rkOpen')return window.RK?.open();
   if(!G.s&&id!=='next')return;
   if(id==='toBattle')return act({t:'phase'});
   if(id==='toMain2')return act({t:'phase2'});
