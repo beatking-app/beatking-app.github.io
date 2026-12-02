@@ -423,7 +423,7 @@ ol.log li.dm{color:var(--ink)}
 //                       同じ★8の id をもう一度渡しても何もしない(=再読み込みや難易度の行き来で同じ問題を再開すれば連続は続く)
 //   RK.onClear()      相手LPを0にしたとき
 //   RK.onFail(why)    戻す・最初から・答えを見る・行き詰まり(why は表示用の短い文字列。省略可)
-//   RK.open()         ランキングを開く
+//   RK.open(note)     ランキングを開く(note があれば上に注意書き。伏せありモード中など)
 //   RK.badgeHTML()    「連続 3 / 自己ベスト 7」の小さな表示(HTML文字列)
 window.RK = (() => {
   const LS = 'nk_rank_v2', NAME = 'nk_name';
@@ -634,6 +634,7 @@ ol.rk-list .v{font:800 20px "M PLUS Rounded 1c",sans-serif;font-variant-numeric:
       : '';
     return `<h2>🏆 ランキング</h2>
       <p class="rk-sub">★${RANK_LV}の最高連続クリア数。★${RANK_LV}で一手戻す・最初から・答えを見る・とばす、をすると連続が途切れます(★4・★6を遊んでも途切れません)。</p>
+      ${rk.note ? `<div class="rk-st warn">${esc(rk.note)}</div>` : ''}
       <div id="rkList">${listHTML()}</div>
       <div class="rk-me">あなた(★${RANK_LV}):現在の連続 <b>${st.streak}</b> 問 ・ 自己ベスト <b>${st.best}</b> 問${st.bestAt ? `<small style="color:var(--mut,#9aa1b9)">(${esc(st.bestAt)})</small>` : ''}</div>
       <div class="rk-name"><label for="rkName">プレイヤー名</label><input id="rkName" maxlength="16" placeholder="ランキングに表示する名前" value="${esc(name)}"><button class="rk-btn" id="rkSave">登録</button></div>
@@ -676,8 +677,8 @@ ol.rk-list .v{font:800 20px "M PLUS Rounded 1c",sans-serif;font-variant-numeric:
     initP = null; paint();
     await ensure(); paint();
   }
-  function open() {
-    mount(); rk.open = true;
+  function open(note) {
+    mount(); rk.open = true; rk.note = note || '';
     document.getElementById('rkModal').classList.add('show');
     paint();
     ensure().then(() => { paint(); loadList(); push(); });
@@ -1727,7 +1728,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('#board [data-gy]
 // 「ルール」(盤面の「バトルフェイズへ」の行)で、ルールのウィンドウを開く
 function rulesDlg(open){const d=$('rulesDlg');if(!d||d.hidden===!open)return;d.hidden=!open;if(open)$('rulesX')?.focus();else $('rulesBtn')?.focus()}
 document.addEventListener('click',e=>{if(e.target.closest('#rulesBtn'))return rulesDlg(true);if(e.target.id==='rulesDlg'||e.target.closest('#rulesX'))rulesDlg(false)});
-const rkB=()=>(RKx()?.badgeHTML()||'').replace('<small> / ','<small>');
+const rkB=()=>G.mode==='set'?'<span class="rk-badge">伏せあり<small>ランキング対象外</small></span>':(RKx()?.badgeHTML()||'').replace('<small> / ','<small>');
 
 function render(){
   const s=G.s,pz=G.cur;
@@ -1735,7 +1736,7 @@ function render(){
   document.querySelectorAll('#lvseg button').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.lvl===G.lvl)));
   document.querySelectorAll('#mdseg button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.gmode===G.mode)));
   const lc=$('lvCur');if(lc)lc.innerHTML=LVL[G.lvl]+(G.mode==='set'?'<small>伏せあり</small>':'');
-  const rb=$('rkBadge'),ro=$('rkOpen');if(rb)rb.innerHTML=rkB();if(ro)ro.hidden=!RKx();
+  const rb=$('rkBadge'),ro=$('rkOpen');if(rb)rb.innerHTML=rkB();if(ro)ro.hidden=!window.RK;
   ['reset','ans','skip'].forEach(i=>$(i).disabled=!s);
   if(!s){
     $('board').innerHTML=`<div class="wait">${G.mode==='set'?'伏せあり ':''}${LVL[G.lvl]}の問題を作っています…${G.lvl===5?'<small>★8は1分ほどかかることがあります</small>':''}<small id="gprog">${G.job?`候補を ${G.job.n} 件調べました`:''}</small></div>`;
@@ -1909,7 +1910,7 @@ document.addEventListener('click',e=>{
   if(t.dataset.none)return void choose(t.dataset.none,'none');
   if(t.dataset.id)return clickId(t.dataset.id);
   const id=t.id;
-  if(id==='rkOpen')return RKx()?.open();
+  if(id==='rkOpen')return window.RK?.open(G.mode==='set'?'いまは伏せありモードです。伏せありの記録はランキングに入りません(通常モードの★8だけが対象です)。':'');
   if(!G.s&&id!=='next')return;
   if(id==='toBattle')return act({t:'phase'});
   if(id==='toMain2')return act({t:'phase2'});
@@ -1921,7 +1922,7 @@ document.addEventListener('click',e=>{
   if(id==='setc'&&G.sel&&G.sel.setc)return act(G.sel.setc);
   if(id==='cancel'){G.sel=null;return render()}
 });window.__dbg={get G(){return G},setMode,GEN,solve,init,act,load(p){loadPuzzle({...p,id:p.id||'dbg'})}};
-RKx()?.subscribe?.(()=>{const rb=$('rkBadge');if(rb)rb.innerHTML=rkB()});
+window.RK?.subscribe?.(()=>{const rb=$('rkBadge');if(rb)rb.innerHTML=rkB()});
 window.claude?.hot?.snapshot?.(snap);
 const boot=d=>{
   const ok=x=>x&&x.v===8&&x.queues;
