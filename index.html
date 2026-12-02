@@ -78,7 +78,7 @@ if (!cfg || !cfg.apiKey) {
 <title>殴り王（BeatKing）｜遊戯王リーサルクイズ</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&family=Chakra+Petch:wght@700&family=Space+Grotesk:wght@500&family=Noto+Serif+JP:wght@900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&family=Chakra+Petch:wght@700&family=Anton&family=Space+Grotesk:wght@500&family=Noto+Serif+JP:wght@900&display=swap" rel="stylesheet">
 <style>
 /* VOICE  殴り算(MTG版)の兄弟アプリ。落ち着いた夜の卓で、計算に集中する
    COLOUR 殴り算と同じ紺の地・パネル、金=操作と選択、橙=ロゴの差し色、赤=相手、青=自分
@@ -150,7 +150,7 @@ header.top .logo-tag{font-size:6.5px;letter-spacing:.3em}
 .bar .selbtn .lv small{font-size:12px;color:var(--ink);margin-left:4px}
 .game{display:grid;gap:14px;padding-block:8px 40px}
 .board{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px clamp(10px,2vw,20px);display:grid;gap:10px}
-.lp{display:flex;align-items:center;gap:14px;border-radius:12px;padding:8px 12px;border:2px solid transparent;cursor:default}
+.lp{display:grid;grid-template-columns:auto 1fr;grid-template-areas:"lbl lbl" "num bar";align-items:center;gap:2px 14px;padding:10px 14px 12px;border-radius:16px;border:1px solid #ff2e4d55;overflow:hidden;cursor:default;background:linear-gradient(rgb(255 107 107/var(--hit,0)),rgb(255 107 107/var(--hit,0))),repeating-conic-gradient(from 0deg at 22% 62%,#ffffff0a 0 3deg,transparent 3deg 12deg),#1a0a12;box-shadow:0 10px 30px #ff2e4d33}
 .mylp{font-weight:700}
 .mylp b{font:800 18px "M PLUS Rounded 1c",sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
 .gzone{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
@@ -185,15 +185,21 @@ header.top .logo-tag{font-size:6.5px;letter-spacing:.3em}
 .eqs{color:#ffe27a}
 .card.ex{background:linear-gradient(160deg,#8d5bb5,#4f2d6e)}
 .own{display:block;font-weight:700;font-size:10px;color:#ffe9a8}
-.lp .lbl{font-size:14px;font-weight:800;color:var(--op);white-space:nowrap}
-.lp .num{font:800 clamp(40px,7vw,60px)/1 "M PLUS Rounded 1c",sans-serif;color:var(--op);font-variant-numeric:tabular-nums;letter-spacing:-.02em;transition:color .3s}
-.lp .bar{flex:1;height:10px;background:#0e1018;border-radius:5px;overflow:hidden}
-.lp .bar i{display:block;height:100%;background:var(--op);transition:width .4s}
+/* 相手LP(TJ選択 2026-12-02「3 ボス戦」): 傾いた極太の数字、後ろに赤い閃光と集中線。閃光はゆっくり脈打つ */
+.lp::before{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(70% 140% at 22% 62%,#ff2e4d66,transparent 62%);animation:lpGlow 2.4s ease-in-out infinite alternate}
+@keyframes lpGlow{from{opacity:.55}to{opacity:1}}
+.lp>*{position:relative}
+.lp .lbl{grid-area:lbl;justify-self:start;white-space:nowrap;font-size:12px;font-weight:900;letter-spacing:.08em;color:#fff;background:#e8102e;padding:3px 14px 3px 9px;transform:skewX(-14deg);box-shadow:3px 3px 0 #000}
+.lp .num{grid-area:num;font:400 92px/.95 'Anton',sans-serif;letter-spacing:.01em;color:#fff;font-variant-numeric:tabular-nums;-webkit-text-stroke:4px #c4001f;paint-order:stroke fill;text-shadow:6px 6px 0 #000,0 0 34px #ff2e4d;transform:skewX(-10deg) rotate(-4deg);padding:0 8px 0 4px;transition:color .3s}
+.lp[data-d="5"] .num{font-size:72px}
+.lp .bar{grid-area:bar;align-self:end;margin-bottom:16px;min-width:64px;height:12px;background:#000000a6;border-radius:999px;box-shadow:inset 0 0 0 1.5px #ffffff2e;overflow:hidden}
+.lp .bar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#ff2e4d,#ff8a3d);box-shadow:0 0 14px #ff2e4d;transition:width .4s}
+@media(prefers-reduced-motion:reduce){.lp::before{animation:none}}
 .lp{position:relative;will-change:transform}
 .lp .num{display:inline-block;transform-origin:50% 60%}
 .lp .bar{position:relative}
 .lp .bar i{position:relative}
-.lp .bar .trail{position:absolute;left:0;top:0;bottom:0;background:#ffe27a;border-radius:5px}
+.lp .bar .trail{position:absolute;left:0;top:0;bottom:0;background:#ffe27a;border-radius:999px}
 #fx{position:fixed;inset:0;pointer-events:none;z-index:50;overflow:hidden}
 #fx .dmg{position:absolute;font:800 clamp(36px,9vw,56px)/1 "M PLUS Rounded 1c",sans-serif;color:#fff;-webkit-text-stroke:3px var(--op);paint-order:stroke fill;text-shadow:0 5px 0 #0009,0 0 24px #ff6b6bb3;white-space:nowrap;font-variant-numeric:tabular-nums;animation:dmgPop 1.2s cubic-bezier(.2,.8,.2,1) forwards}
 #fx .dmg.kill{color:var(--gold);-webkit-text-stroke-color:#e0281e;font-size:clamp(44px,11vw,68px)}
@@ -260,10 +266,10 @@ header.top .logo-tag{font-size:6.5px;letter-spacing:.3em}
 .card.spent{filter:saturate(.3) brightness(.7)}
 .card.pick{border-color:var(--gold);transform:translateY(-6px);box-shadow:0 6px 18px #ffc94d59}
 .tgt{outline:3px dashed var(--gold);outline-offset:3px;animation:pulse 1s infinite alternate}
-.lp.tgt{border-color:var(--gold);outline:none;cursor:pointer}
+.lp.tgt{border-color:var(--gold);outline:none;cursor:pointer;box-shadow:0 0 0 2px var(--gold),0 0 26px #ffc94d88}
 @keyframes pulse{to{outline-offset:6px}}
 @media(prefers-reduced-motion:reduce){.tgt{animation:none}.card{transition:none}}
-@media(min-width:560px){.card{width:94px}.card.def{width:150px;aspect-ratio:5/4}.card.def .nm{font-size:12px}.card.gv{width:66px}.card .nm{font-size:12px}.card .art{font-size:11px}.card .st{font-size:14px}.lp .num{font-size:48px}.zone{min-height:132px;gap:8px}}
+@media(min-width:560px){.card{width:94px}.card.def{width:150px;aspect-ratio:5/4}.card.def .nm{font-size:12px}.card.gv{width:66px}.card .nm{font-size:12px}.card .art{font-size:11px}.card .st{font-size:14px}.zone{min-height:132px;gap:8px}}
 .empty{color:var(--mut);font-size:14px}
 .win{position:absolute;inset:0;border-radius:16px;background:#14161fe8;display:grid;place-items:center;text-align:center;padding:20px}
 .win h2{font:800 clamp(44px,9vw,80px)/1 "M PLUS Rounded 1c",sans-serif;color:var(--gold);margin:0}
@@ -775,8 +781,10 @@ window.TT = (() => {
   // 置き場所: 公開版は index.html と同じ階層の titles/、claude.ai版は Artifact の files に titles/<id>.webp として一緒に公開
   // id: [幅, 高さ, 銘板(シリアルNo.を重ねる位置。画像に対する% 左・上・幅・高さ)]
   const IMG = {
+    t50: [960, 499],
+    t100: [960, 545],
     t03: [960, 470], t05: [960, 507], t10: [960, 506],
-    t300: [960, 568], t500: [960, 584], t1000: [960, 611, [10.4, 78.4, 23.5, 7.2]],
+    t200: [960, 624], t300: [960, 568], t500: [960, 584], t1000: [960, 611, [10.4, 78.4, 23.5, 7.2]],
   };
   const imgSrc = id => (window.__TT_IMG_BASE || 'titles/') + id + '.webp';
   const meta = t => `★8連続${t.n} ・ ${t.rar}${st.got[t.id] ? ' ・ ' + st.got[t.id] : ''}`;
@@ -869,7 +877,10 @@ window.TT = (() => {
 {
 const TR={pierce:'貫通',twice:'2回攻撃',direct:'直接攻撃',wall:'戦闘で破壊されない',reflect:'戦闘ダメージ反射',fragile:'対象で破壊',flipup:'攻撃されると攻撃表示に',envoy:'除外 or 連続攻撃',cannon:'リリースで500',ddl:'戦闘後に除外',ox:'獣・獣戦士・鳥獣に貫通',bmg:'墓地のBM1体につき+300',token:'トークン',marsh:'裏側で攻撃されると攻撃側に1000',bsg:'裏側の時、対象にする魔法を無効',flip:'リバース'};
 const EQN={mega:'巨大化',unite:'団結の力',mage:'魔導師の力',axe:'デーモンの斧',burial:'早すぎた埋葬'};
-const clone=s=>JSON.parse(JSON.stringify(s));
+// 状態の複製。同じ状態を何度も複製するので、文字列化した結果を覚えておく(探索では記録のキーにも使う)
+const CJ=new WeakMap();
+const jsonOf=s=>{let j=CJ.get(s);if(j===undefined){j=JSON.stringify(s);CJ.set(s,j)}return j};
+const clone=s=>JSON.parse(jsonOf(s));
 const has=(m,t)=>(m.traits||[]).includes(t);
 const mon=(m,owner)=>({...m,owner:m.owner||owner||'me',base:m.base??m.atk,traits:[...(m.traits||[])],bonus:0,att:0,eq:[],eqc:[]});
 const faceUp=s=>s.mine.filter(x=>x.pos!=='set').length;
@@ -1076,11 +1087,12 @@ function apply0(s0,act){
 }
 function solve(s,memo=new Map(),cap=Infinity){
   if(memo.size>cap)throw new Error('cap');
-  const k=JSON.stringify([s.lp,s.my,s.phase,s.summoned,s.noSum,s.anySum,s.mine,s.opp,s.hand,s.grave,s.extra,s.sg,s.pend,s.ost]);
+  if(s.log.length)s={...s,log:[]}; // 探索中は手順の記録はいらない(キーを状態全体の文字列にするため空にする)
+  const k=jsonOf(s);
   if(memo.has(k))return memo.get(k);
-  if(s.pend&&s.lp>0&&s.my>0){let w=null;for(const a of legal(s)){const n=apply(s,a);const r=solve(n,memo,cap);const d=(s.lp-n.lp)+r.d;if(!w||d<w.d)w={d,path:[a,...r.path]}}memo.set(k,w);return w}
+  if(s.pend&&s.lp>0&&s.my>0){let w=null;for(const a of legal(s)){const n=apply(s,a);n.log=[];const r=solve(n,memo,cap);const d=(s.lp-n.lp)+r.d;if(!w||d<w.d){w={d,path:[a,...r.path]};if(d<=0)break}}memo.set(k,w);return w}
   let best={d:0,path:[]};
-  for(const a of legal(s)){const n=apply(s,a);if(n.my<=0)continue;const r=solve(n,memo,cap);const d=(s.lp-n.lp)+r.d;if(d>best.d)best={d,path:[a,...r.path]}}
+  for(const a of legal(s)){const n=apply(s,a);if(n.my<=0)continue;n.log=[];const r=solve(n,memo,cap);const d=(s.lp-n.lp)+r.d;if(d>best.d){best={d,path:[a,...r.path]};if(d>=s.lp)break}}
   memo.set(k,best);return best;
 }
 
@@ -1158,6 +1170,9 @@ function apply(s0,act){
   if(ids.length&&!s.pend&&s.lp>0&&(s.ost||[]).some(c=>trapOK(c,s,{w:'sum',ids})))s.pend={k:'trap',w:'sum',ids};
   return s;
 }
+
+// 探索用に説明文を落とした軽い複製(状態のコピーと記録のキーが小さくなり、探索が速くなる)
+function lean(x){return JSON.parse(JSON.stringify(x,(k,v)=>k==='text'?undefined:v))}
 
 const C={
 BEWD:{name:'青眼の白龍',atk:3000,def:2500,type:'ドラゴン',text:'通常モンスター。レベル8。'},
@@ -1316,15 +1331,15 @@ enumerate(p,cap){
   const opp=s=>{const k=JSON.stringify({...s,log:0});if(!pc.has(k))pc.set(k,GEN.sv(s).path[0]);return pc.get(k)};
   (function dfs(s,keys){if(over)return;const L=s.pend&&s.lp>0?[opp(s)]:legal(s);let any=false;
     for(const a of L){const n=apply(s,a);if(n.my<=0)continue;any=true;dfs(n,a.t==='phase'||a.t==='phase2'?keys:[...keys,GEN.actKey(s,a)]);if(over)return}
-    if(!any){if(++tot>cap){over=true;return}if(s.lp<=0){win++;const k=keys.slice().sort().join('|');if(!plans.has(k))plans.set(k,s.log)}}})(init(p),[]);
+    if(!any){if(++tot>cap){over=true;return}if(s.lp<=0){win++;const k=keys.slice().sort().join('|');if(!plans.has(k))plans.set(k,s.log)}}})(lean(init(p)),[]);
   return over?null:{win,tot,plans};
 },
 evaluate(p,lvl,mode){try{return GEN.ev(p,lvl,mode)}catch(e){if(e.message==='cap')return null;throw e}},
-sv(p){return solve(p.phase?p:init(p),new Map(),25000)},
+sv(p){const s=lean(p.phase?p:init(p));s.log=[];return solve(s,new Map(),25000)},
 ev(p,lvl,mode){
   const T={3:{plans:8,ratio:.02,base:.7,minL:3000},4:{plans:4,ratio:.006,base:.6,minL:4000},5:{plans:2,ratio:.002,base:.5,minL:5000}}[lvl];
   // 伏せありは伏せ自体が難しさになるので、筋の数・偶然解ける割合・必要LPの基準を一段ゆるめる
-  if(mode==='set')Object.assign(T,{3:{plans:10,ratio:.03,minL:2000},4:{plans:5,ratio:.01,minL:3000},5:{plans:3,ratio:.003,minL:4000}}[lvl]);
+  if(mode==='set')Object.assign(T,{3:{plans:10,ratio:.03,minL:1500},4:{plans:5,ratio:.01,minL:2500},5:{plans:3,ratio:.003,minL:3000}}[lvl]);
   const L=GEN.exactLP(p);if(!L||L<T.minL||L>20000)return null;
   const q={...p,lp:L};
   const base=GEN.sv({...q,hand:[]}).d;if(base>L*T.base)return null;
@@ -1336,7 +1351,20 @@ ev(p,lvl,mode){
   if(e.plans.size>T.plans||e.win/e.tot>T.ratio)return null;
   return{...q,mode:mode==='set'?'set':undefined,free:free||undefined,sol:x.log,plans:e.plans.size,ratio:e.win/e.tot,unused:p.hand.filter(c=>!used.has(c.name)).map(c=>c.name)};
 },
+// 作り置きの問題(GEN.BANK: [seed, LP, 正解の筋の数, 偶然解ける割合])から盤面を組み立て直す。
+// 重い数え上げを省くので1秒かからない。カードや生成の仕組みが変わって成り立たなくなったものは null(とばす)
+fromBank(b,lvl,mode){try{
+  const[seed,L,plans,ratio]=b;const p=GEN.candidate(GEN.rng(seed),mode);if(!p)return null;
+  const q={...p,lp:L};
+  const best=GEN.sv(q);if(best.d<L)return null;
+  let x=init(q);const used=new Set();best.path.forEach(a=>{if(a.h!==undefined)used.add(x.hand[a.h].name);x=apply(x,a)});
+  const free=mode==='set'?GEN.sv({...q,lp:99999,ost:[],hand:q.hand.filter(c=>c.eff!=='mst'&&c.eff!=='hfd')}).d:0;
+  return{...q,mode:mode==='set'?'set':undefined,free:free||undefined,sol:x.log,plans,ratio,unused:p.hand.filter(c=>!used.has(c.name)).map(c=>c.name)};
+}catch(e){return null}},
 };
+// 作り置き(bank.py が書き換える。キーは問題の列: 3/4/5=通常、s3/s4/s5=伏せあり)
+GEN.BANK={"s3":[[31000015,2200,1,0.01481],[31000051,4300,4,0.00283],[31000060,2950,2,0.00442]],"5":[[50000002,5700,2,0.00071],[50000074,5600,2,0.00106]]};
+
 
 const $=id=>document.getElementById(id);
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1497,9 +1525,9 @@ function paintLP(t){
   const mi=bar.querySelector('i');if(mi)mi.style.width=Math.max(0,t<0?LPA.from:LPA.to)/st*100+'%';
   const A=rm||t<0?0:LPA.amp*Math.max(0,1-t/(LPA.kill?650:480));
   lp.style.transform=A>.2?`translate(${(A*Math.sin(t/11)).toFixed(1)}px,${(A*.5*Math.cos(t/15)).toFixed(1)}px)`:'';
-  lp.style.background=t>=0&&t<520?`rgba(255,107,107,${(.3*(1-t/520)).toFixed(3)})`:'';
-  n.style.transform=!rm&&t>=0&&t<280?`scale(${(1+.2*(1-t/280)).toFixed(3)})`:'';
-  n.style.color=t>=0&&t<220?'#fff':'';
+  lp.style.setProperty('--hit',t>=0&&t<520?(.3*(1-t/520)).toFixed(3):'0');
+  n.style.scale=!rm&&t>=0&&t<280?(1+.2*(1-t/280)).toFixed(3):'';
+  n.style.color=t>=0&&t<220?'#ffe27a':'';
   const w=document.querySelector('.win');
   if(w){const o=LPA.kill?Math.min(1,Math.max(0,(t-950)/300)):1;w.style.opacity=o<1?o:'';w.style.transform=o<1?`scale(${(1.05-.05*o).toFixed(3)})`:'';w.style.pointerEvents=o<1?'none':''}
 }
@@ -1679,7 +1707,7 @@ function render(){
   const dTgt=k&&G.sel.acts.some(a=>a[k]==='direct');
   const battle=s.phase==='battle',ph=s.phase;
   $('board').innerHTML=`
-   <div class="lp${dTgt?' tgt':''}" data-id="direct"><span class="lbl">相手LP</span><span class="num">${s.lp}</span><span class="bar"><i style="width:${s.lp/s.start*100}%"></i></span></div>
+   <div class="lp${dTgt?' tgt':''}" data-id="direct" data-d="${String(s.start).length}"><span class="lbl">相手LP</span><span class="num">${s.lp}</span><span class="bar"><i style="width:${s.lp/s.start*100}%"></i></span></div>
    <div class="zl op"><span>相手フィールド</span></div>
    ${G.mode==='set'||(s.ost&&s.ost.length)||(pz&&pz.ost)?`<div class="zone stz">${(s.ost||[]).map((c,j)=>cardHTML(c,'t'+j,'opp')).join('')||'<span class="empty">伏せカードなし</span>'}</div>`:''}
    <div class="zone opz">${s.opp.map((o,j)=>cardHTML(o,'o'+j,'opp')).join('')||'<span class="empty">モンスターなし</span>'}</div>
@@ -1852,7 +1880,10 @@ window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?
 <script type="text/plain" id="wk">
 const TR={pierce:'貫通',twice:'2回攻撃',direct:'直接攻撃',wall:'戦闘で破壊されない',reflect:'戦闘ダメージ反射',fragile:'対象で破壊',flipup:'攻撃されると攻撃表示に',envoy:'除外 or 連続攻撃',cannon:'リリースで500',ddl:'戦闘後に除外',ox:'獣・獣戦士・鳥獣に貫通',bmg:'墓地のBM1体につき+300',token:'トークン',marsh:'裏側で攻撃されると攻撃側に1000',bsg:'裏側の時、対象にする魔法を無効',flip:'リバース'};
 const EQN={mega:'巨大化',unite:'団結の力',mage:'魔導師の力',axe:'デーモンの斧',burial:'早すぎた埋葬'};
-const clone=s=>JSON.parse(JSON.stringify(s));
+// 状態の複製。同じ状態を何度も複製するので、文字列化した結果を覚えておく(探索では記録のキーにも使う)
+const CJ=new WeakMap();
+const jsonOf=s=>{let j=CJ.get(s);if(j===undefined){j=JSON.stringify(s);CJ.set(s,j)}return j};
+const clone=s=>JSON.parse(jsonOf(s));
 const has=(m,t)=>(m.traits||[]).includes(t);
 const mon=(m,owner)=>({...m,owner:m.owner||owner||'me',base:m.base??m.atk,traits:[...(m.traits||[])],bonus:0,att:0,eq:[],eqc:[]});
 const faceUp=s=>s.mine.filter(x=>x.pos!=='set').length;
@@ -2059,11 +2090,12 @@ function apply0(s0,act){
 }
 function solve(s,memo=new Map(),cap=Infinity){
   if(memo.size>cap)throw new Error('cap');
-  const k=JSON.stringify([s.lp,s.my,s.phase,s.summoned,s.noSum,s.anySum,s.mine,s.opp,s.hand,s.grave,s.extra,s.sg,s.pend,s.ost]);
+  if(s.log.length)s={...s,log:[]}; // 探索中は手順の記録はいらない(キーを状態全体の文字列にするため空にする)
+  const k=jsonOf(s);
   if(memo.has(k))return memo.get(k);
-  if(s.pend&&s.lp>0&&s.my>0){let w=null;for(const a of legal(s)){const n=apply(s,a);const r=solve(n,memo,cap);const d=(s.lp-n.lp)+r.d;if(!w||d<w.d)w={d,path:[a,...r.path]}}memo.set(k,w);return w}
+  if(s.pend&&s.lp>0&&s.my>0){let w=null;for(const a of legal(s)){const n=apply(s,a);n.log=[];const r=solve(n,memo,cap);const d=(s.lp-n.lp)+r.d;if(!w||d<w.d){w={d,path:[a,...r.path]};if(d<=0)break}}memo.set(k,w);return w}
   let best={d:0,path:[]};
-  for(const a of legal(s)){const n=apply(s,a);if(n.my<=0)continue;const r=solve(n,memo,cap);const d=(s.lp-n.lp)+r.d;if(d>best.d)best={d,path:[a,...r.path]}}
+  for(const a of legal(s)){const n=apply(s,a);if(n.my<=0)continue;n.log=[];const r=solve(n,memo,cap);const d=(s.lp-n.lp)+r.d;if(d>best.d){best={d,path:[a,...r.path]};if(d>=s.lp)break}}
   memo.set(k,best);return best;
 }
 
@@ -2141,6 +2173,9 @@ function apply(s0,act){
   if(ids.length&&!s.pend&&s.lp>0&&(s.ost||[]).some(c=>trapOK(c,s,{w:'sum',ids})))s.pend={k:'trap',w:'sum',ids};
   return s;
 }
+
+// 探索用に説明文を落とした軽い複製(状態のコピーと記録のキーが小さくなり、探索が速くなる)
+function lean(x){return JSON.parse(JSON.stringify(x,(k,v)=>k==='text'?undefined:v))}
 
 const C={
 BEWD:{name:'青眼の白龍',atk:3000,def:2500,type:'ドラゴン',text:'通常モンスター。レベル8。'},
@@ -2276,15 +2311,15 @@ enumerate(p,cap){
   const opp=s=>{const k=JSON.stringify({...s,log:0});if(!pc.has(k))pc.set(k,GEN.sv(s).path[0]);return pc.get(k)};
   (function dfs(s,keys){if(over)return;const L=s.pend&&s.lp>0?[opp(s)]:legal(s);let any=false;
     for(const a of L){const n=apply(s,a);if(n.my<=0)continue;any=true;dfs(n,a.t==='phase'||a.t==='phase2'?keys:[...keys,GEN.actKey(s,a)]);if(over)return}
-    if(!any){if(++tot>cap){over=true;return}if(s.lp<=0){win++;const k=keys.slice().sort().join('|');if(!plans.has(k))plans.set(k,s.log)}}})(init(p),[]);
+    if(!any){if(++tot>cap){over=true;return}if(s.lp<=0){win++;const k=keys.slice().sort().join('|');if(!plans.has(k))plans.set(k,s.log)}}})(lean(init(p)),[]);
   return over?null:{win,tot,plans};
 },
 evaluate(p,lvl,mode){try{return GEN.ev(p,lvl,mode)}catch(e){if(e.message==='cap')return null;throw e}},
-sv(p){return solve(p.phase?p:init(p),new Map(),25000)},
+sv(p){const s=lean(p.phase?p:init(p));s.log=[];return solve(s,new Map(),25000)},
 ev(p,lvl,mode){
   const T={3:{plans:8,ratio:.02,base:.7,minL:3000},4:{plans:4,ratio:.006,base:.6,minL:4000},5:{plans:2,ratio:.002,base:.5,minL:5000}}[lvl];
   // 伏せありは伏せ自体が難しさになるので、筋の数・偶然解ける割合・必要LPの基準を一段ゆるめる
-  if(mode==='set')Object.assign(T,{3:{plans:10,ratio:.03,minL:2000},4:{plans:5,ratio:.01,minL:3000},5:{plans:3,ratio:.003,minL:4000}}[lvl]);
+  if(mode==='set')Object.assign(T,{3:{plans:10,ratio:.03,minL:1500},4:{plans:5,ratio:.01,minL:2500},5:{plans:3,ratio:.003,minL:3000}}[lvl]);
   const L=GEN.exactLP(p);if(!L||L<T.minL||L>20000)return null;
   const q={...p,lp:L};
   const base=GEN.sv({...q,hand:[]}).d;if(base>L*T.base)return null;
@@ -2296,7 +2331,20 @@ ev(p,lvl,mode){
   if(e.plans.size>T.plans||e.win/e.tot>T.ratio)return null;
   return{...q,mode:mode==='set'?'set':undefined,free:free||undefined,sol:x.log,plans:e.plans.size,ratio:e.win/e.tot,unused:p.hand.filter(c=>!used.has(c.name)).map(c=>c.name)};
 },
+// 作り置きの問題(GEN.BANK: [seed, LP, 正解の筋の数, 偶然解ける割合])から盤面を組み立て直す。
+// 重い数え上げを省くので1秒かからない。カードや生成の仕組みが変わって成り立たなくなったものは null(とばす)
+fromBank(b,lvl,mode){try{
+  const[seed,L,plans,ratio]=b;const p=GEN.candidate(GEN.rng(seed),mode);if(!p)return null;
+  const q={...p,lp:L};
+  const best=GEN.sv(q);if(best.d<L)return null;
+  let x=init(q);const used=new Set();best.path.forEach(a=>{if(a.h!==undefined)used.add(x.hand[a.h].name);x=apply(x,a)});
+  const free=mode==='set'?GEN.sv({...q,lp:99999,ost:[],hand:q.hand.filter(c=>c.eff!=='mst'&&c.eff!=='hfd')}).d:0;
+  return{...q,mode:mode==='set'?'set':undefined,free:free||undefined,sol:x.log,plans,ratio,unused:p.hand.filter(c=>!used.has(c.name)).map(c=>c.name)};
+}catch(e){return null}},
 };
+// 作り置き(bank.py が書き換える。キーは問題の列: 3/4/5=通常、s3/s4/s5=伏せあり)
+GEN.BANK={"s3":[[31000015,2200,1,0.01481],[31000051,4300,4,0.00283],[31000060,2950,2,0.00442]],"5":[[50000002,5700,2,0.00071],[50000074,5600,2,0.00106]]};
+
 
 onmessage=e=>{const{lvl,seed,mode,bank}=e.data;for(const b of bank||[]){const r=GEN.fromBank(b,lvl,mode);if(r){postMessage({done:r,seed:b[0],lvl,mode,job:seed});return}}let n=0;for(;;){const s=seed+n++;const p=GEN.candidate(GEN.rng(s),mode);if(!p)continue;postMessage({prog:n});const r=GEN.evaluate(p,lvl,mode);if(r){postMessage({done:r,seed:s,lvl,mode,job:seed});return}}};
 </script>
