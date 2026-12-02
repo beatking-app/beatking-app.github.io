@@ -112,6 +112,11 @@ header p{margin:4px 0 0;color:var(--mut);font-weight:700}
 .seg button{flex:1;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--mut);font:inherit;font-size:16px;font-weight:800;letter-spacing:.06em;cursor:pointer}
 .seg button:hover{color:var(--ink)}
 .seg button[aria-pressed=true]{background:var(--gold);color:#222;border-color:var(--gold)}
+.lvrow{display:flex;gap:6px}.lvrow .seg{flex:1}
+.hapb{flex:none;width:48px;min-height:44px;margin-bottom:6px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--gold);display:grid;place-items:center;cursor:pointer;position:relative}
+.hapb[hidden]{display:none}
+.hapb[aria-pressed=false]{color:var(--mut)}
+.hapb[aria-pressed=false]::after{content:"";position:absolute;width:30px;height:2px;border-radius:1px;background:currentColor;transform:rotate(-45deg)}
 .game{display:grid;gap:14px;padding-block:8px 40px}
 .board{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px clamp(10px,2vw,20px);display:grid;gap:10px}
 .lp{display:flex;align-items:center;gap:14px;border-radius:12px;padding:8px 12px;border:2px solid transparent;cursor:default}
@@ -206,7 +211,8 @@ header p{margin:4px 0 0;color:var(--mut);font-weight:700}
 @media(prefers-reduced-motion:reduce){.sheet .in{animation:none}}
 .midr{display:flex;gap:8px;align-items:center;margin-left:auto}
 .btn.sm{font-size:14px;padding:6px 12px}
-.card.spl .pos{color:#bff3ea}
+.card.spl .sub{font-size:10px;font-weight:700;color:#bff3ea;letter-spacing:0}
+.card.spl:not(.gv){gap:2px}.card.spl .nm{line-height:1.1}.card.spl .art{padding:1px 2px}
 .card.spl .art{font-size:clamp(10px,1.5vw,12px)}
 .status{font-weight:800}
 ol.log{margin:6px 0 0;padding-left:1.4em;font-size:14px;color:var(--mut);max-height:220px;overflow:auto}
@@ -241,7 +247,7 @@ ol.log li.dm{color:var(--ink)}
   </div>
   <div class="hside"><span id="rkBadge"></span><button class="btn ghost" id="rkOpen" hidden>🏆 ランキング</button></div>
 </header>
-<div class="band"><div class="seg" id="lvseg" role="group" aria-label="難易度"><button data-lvl="3">★4</button><button data-lvl="4">★6</button><button data-lvl="5">★8</button></div></div>
+<div class="band lvrow"><div class="seg" id="lvseg" role="group" aria-label="難易度"><button data-lvl="3">★4</button><button data-lvl="4">★6</button><button data-lvl="5">★8</button></div><button class="hapb" id="hapBtn" hidden aria-pressed="true" aria-label="振動" title="振動オン"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="8" y="4" width="8" height="16" rx="2"/><path d="M4.5 9v6M19.5 9v6M1.5 11v2M22.5 11v2"/></svg></button></div>
 
 <main class="band game">
   <section class="board" id="board" aria-label="盤面"></section>
@@ -1134,10 +1140,10 @@ function clickId(id){
 }
 
 // 手札の魔法カードに出す効果の要点(全文はタップすると下のパネルに出る)
-const EQSUM={mega:'LPが少なければ元々の攻撃力2倍',unite:'自分の場1体につき+800',mage:'自分の魔法1枚につき+500',axe:'攻撃力+1000'};
+const EQSUM={mega:'攻撃力2倍か半分',unite:'1体につき+800',mage:'魔法1枚につき+500',axe:'攻撃力+1000'};
 function spellSum(c){const e=c.eff;return esc(e==='pump'?`攻撃力+${c.n}`:e==='burn'?`${c.n}ダメージ`:e==='equip'?EQSUM[c.q]||'':e==='doubleType'?`${c.type}族の攻撃力2倍`
-  :e==='destroyMin'||e==='destroyMax'?`相手の${c.stat==='def'?'守備力':'攻撃力'}${e==='destroyMin'?'最低':'最高'}を破壊`
-  :{shrink:'元々の攻撃力を半分',grant:'貫通を与える',ec:'表示変更 か コントロール奪取',reborn:'墓地から特殊召喚',fusion:'融合召喚',chalice:'+400・効果無効',moon:'裏側守備にする',burial:'800払い墓地から特殊召喚',blackhole:'全モンスター破壊',crush:'守備表示1体を破壊',goat:'羊トークン4体',hammer:'攻撃表示で攻撃力最高を破壊',raigeki:'相手モンスター全破壊'}[e]||{normal:'通常魔法',quick:'速攻魔法',equip:'装備魔法'}[c.sub])}
+  :e==='destroyMin'||e==='destroyMax'?`${c.stat==='def'?'守備力':'攻撃力'}${e==='destroyMin'?'最低':'最高'}を破壊`
+  :{shrink:'元々の攻撃力半分',grant:'貫通を与える',ec:'表示変更/奪取',reborn:'墓地から特殊召喚',fusion:'融合召喚',chalice:'+400・効果無効',moon:'裏側守備にする',burial:'800払い蘇生',blackhole:'全モンスター破壊',crush:'守備表示を破壊',goat:'羊トークン4体',hammer:'攻撃力最高を破壊',raigeki:'相手を全破壊'}[e]||{normal:'通常魔法',quick:'速攻魔法',equip:'装備魔法'}[c.sub])}
 function cardHTML(m,id,side){
   const isM=!m.kind||m.kind==='monster';
   const cls=['card',isM?'mon':'spl'];
@@ -1159,8 +1165,8 @@ function cardHTML(m,id,side){
     if(m.pos==='def'||m.pos==='set')pos=m.pos==='set'?'<span class="pos set">裏側</span>':'<span class="pos">守備</span>';
     if(m.negated)art+='<br>効果無効';
   }else{
-    pos=`<span class="pos">${{normal:'通常',quick:'速攻',equip:'装備'}[m.sub]||''}</span>`;
     art=spellSum(m);
+    st=`<span class="sub">${{normal:'通常魔法',quick:'速攻魔法',equip:'装備魔法'}[m.sub]||''}</span>`;
   }
   return `<button class="${cls.join(' ')}" data-id="${id}" aria-label="${esc(m.name)}${isM&&pos?(m.pos==='set'?'(裏側守備表示)':'(守備表示)'):''}"><span class="nm">${pos}${side==='grave'?`<small class="own">${m.owner==='opp'?'相手':'自分'}</small>`:''}${esc(m.name)}</span><span class="art">${art}</span><span class="st">${st}</span></button>`;
 }
@@ -1169,6 +1175,15 @@ function cardHTML(m,id,side){
 const LPA={key:null,shown:0,trail:0,from:0,trailFrom:0,to:0,t0:0,amp:0,raf:0,kill:false};
 const RM=matchMedia('(prefers-reduced-motion: reduce)');
 function fxLayer(){let f=$('fx');if(!f){f=document.createElement('div');f.id='fx';document.body.appendChild(f)}return f}
+// 振動: Android などは navigator.vibrate のパターン。iPhone は振動の機能がないので、iOS 18以降でスイッチを切り替えた時の軽い振動を流用する
+const HAP={on:store.get('nk_hap',true),
+  ios:!('vibrate' in navigator)&&(/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.maxTouchPoints>1&&/Mac/.test(navigator.platform)),
+  get ok(){return this.ios||('vibrate' in navigator&&matchMedia('(pointer:coarse)').matches)},
+  tick(){const l=document.createElement('label');l.setAttribute('aria-hidden','true');l.style.display='none';l.innerHTML='<input type="checkbox" switch>';l.addEventListener('click',e=>e.stopPropagation());document.head.appendChild(l);l.click();l.remove()},
+  buzz(pat,ticks){if(!this.on||!this.ok)return;try{if(this.ios)ticks.forEach(ms=>ms?setTimeout(()=>this.tick(),ms):this.tick());else navigator.vibrate(pat)}catch(e){}}};
+function hapUI(){const b=$('hapBtn');if(!b)return;b.hidden=!HAP.ok;b.setAttribute('aria-pressed',String(HAP.on));b.title=HAP.on?'振動オン':'振動オフ'}
+$('hapBtn')?.addEventListener('click',()=>{HAP.on=!HAP.on;store.set('nk_hap',HAP.on);hapUI();HAP.buzz([40],[0])});
+hapUI();
 function animLP(){
   const s=G.s;if(!s||!G.cur)return;
   const key=G.cur.id+'|'+s.start,to=Math.max(0,s.lp);
@@ -1183,6 +1198,7 @@ function hitLP(dmg,to){
     const br=document.querySelector('.lp .bar').getBoundingClientRect(),cx=br.left+br.width*(LPA.from+to)/2/(G.s.start||1);
     d.className='dmg'+(LPA.kill?' kill':'');d.textContent='-'+dmg;d.style.left=Math.min(innerWidth-80,Math.max(80,cx))+'px';d.style.top=br.top+'px';f.appendChild(d);setTimeout(()=>d.remove(),1300);
     if(LPA.kill&&!RM.matches){const fl=document.createElement('div');fl.className='flash';fl.style.setProperty('--x',r.left+r.width/2+'px');fl.style.setProperty('--y',r.top+r.height/2+'px');f.appendChild(fl);setTimeout(()=>fl.remove(),700)}}
+  if(LPA.kill)HAP.buzz([70,50,70,50,260],[0,110,220]);else HAP.buzz([Math.round(Math.min(80,25+dmg/60))],dmg>=2000?[0,90]:[0]);
   cancelAnimationFrame(LPA.raf);paintLP(0);LPA.raf=requestAnimationFrame(lpFrame);
 }
 function lpFrame(now){
@@ -1340,10 +1356,11 @@ function showSheet(html){
   const h=sh.firstElementChild.offsetHeight;document.body.style.paddingBottom=h+'px';
   // 選べる対象がパネルに隠れていたら、見える位置までスクロールする
   const T=[...document.querySelectorAll('#board .tgt')];if(!T.length)return;
-  const lim=innerHeight-h,vis=e=>{const r=e.getBoundingClientRect();return r.bottom>8&&r.top<lim-8};
-  if(T.some(vis))return;
-  const r=T[0].getBoundingClientRect();
-  scrollBy({top:r.top-Math.max(8,(lim-r.height)/2),behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
+  const lim=innerHeight-h,R=T.map(e=>e.getBoundingClientRect()),top=Math.min(...R.map(r=>r.top)),bot=Math.max(...R.map(r=>r.bottom));
+  let dy=0;
+  if(bot-top<=lim-16){if(top<8)dy=top-8;else if(bot>lim-8)dy=bot-(lim-8)} // 対象が全部入るなら、全部見えるまで最小限スクロール
+  else if(!R.some(r=>r.bottom>8&&r.top<lim-8))dy=R[0].top-Math.max(8,(lim-R[0].height)/2);
+  if(dy)scrollBy({top:dy,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
 }
 
 document.addEventListener('click',e=>{
