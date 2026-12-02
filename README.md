@@ -1,4 +1,4 @@
-# 殴り王（BEATKING）｜LETHAL QUIZ
+# 殴り王（BeatKing）｜遊戯王リーサルクイズ
 
 遊戯王の「このターンで相手のライフを0にせよ」パズル。流れてくる盤面を削り切って、連続クリア数を競います。姉妹作は MTG 版の[殴り算](https://beatmath-app.github.io/)。
 
