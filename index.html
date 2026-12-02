@@ -130,6 +130,18 @@ header p{margin:4px 0 0;color:var(--mut);font-weight:700}
 .lp .num{font:800 clamp(40px,7vw,60px)/1 "M PLUS Rounded 1c",sans-serif;color:var(--op);font-variant-numeric:tabular-nums;letter-spacing:-.02em;transition:color .3s}
 .lp .bar{flex:1;height:10px;background:#0e1018;border-radius:5px;overflow:hidden}
 .lp .bar i{display:block;height:100%;background:var(--op);transition:width .4s}
+.lp{position:relative;will-change:transform}
+.lp .num{display:inline-block;transform-origin:50% 60%}
+.lp .bar{position:relative}
+.lp .bar i{position:relative}
+.lp .bar .trail{position:absolute;left:0;top:0;bottom:0;background:#ffe27a;border-radius:5px}
+#fx{position:fixed;inset:0;pointer-events:none;z-index:50;overflow:hidden}
+#fx .dmg{position:absolute;font:800 clamp(36px,9vw,56px)/1 "M PLUS Rounded 1c",sans-serif;color:#fff;-webkit-text-stroke:3px var(--op);paint-order:stroke fill;text-shadow:0 5px 0 #0009,0 0 24px #ff6b6bb3;white-space:nowrap;font-variant-numeric:tabular-nums;animation:dmgPop 1.2s cubic-bezier(.2,.8,.2,1) forwards}
+#fx .dmg.kill{color:var(--gold);-webkit-text-stroke-color:#e0281e;font-size:clamp(44px,11vw,68px)}
+#fx .flash{position:absolute;inset:0;background:radial-gradient(circle at var(--x) var(--y),#ff6b2c66,#ff6b2c00 65%);animation:fxFade .6s ease-out forwards}
+@keyframes dmgPop{0%{transform:translate(-50%,-20%) scale(.3) rotate(-10deg);opacity:0}12%{transform:translate(-50%,-70%) scale(1.4) rotate(4deg);opacity:1}26%{transform:translate(-50%,-70%) scale(1) rotate(0)}70%{opacity:1}100%{transform:translate(-50%,-190%) scale(.9);opacity:0}}
+@keyframes fxFade{to{opacity:0}}
+@media(prefers-reduced-motion:reduce){#fx .dmg{animation:fxFade 1.2s ease-in forwards;transform:translate(-50%,-70%)}}
 .zone{display:flex;gap:clamp(6px,1.4vw,14px);justify-content:center;flex-wrap:wrap;min-height:clamp(96px,24vw,160px);align-items:center;padding:8px 6px;border-radius:12px;background:repeating-linear-gradient(90deg,transparent 0 calc(20% - 1px),#ffffff0d calc(20% - 1px) 20%),#ffffff05}
 .zone.opz{border-top:3px solid var(--op)}
 .zone.mez{border-bottom:3px solid var(--me)}
@@ -181,6 +193,21 @@ header p{margin:4px 0 0;color:var(--mut);font-weight:700}
 .prompt .tx{color:var(--mut);font-size:15px}
 .prompt .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .prompt .warn{color:var(--warn);font-weight:700}
+/* 選択中のカードの説明と操作は、画面の下に固定したパネルに出す(スマホで盤面の下に隠れないように) */
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:30;display:none;pointer-events:none}
+.sheet.show{display:block}
+.sheet .in{pointer-events:auto;max-width:552px;margin:0 auto;background:var(--panel2);border:1px solid var(--gold);border-bottom:0;border-radius:16px 16px 0 0;padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));box-shadow:0 -10px 28px #000a;max-height:50vh;overflow:auto;animation:sheetin .18s ease-out}
+.sheet .hd{font-weight:800;font-size:17px;line-height:1.3}
+.sheet .tx{color:var(--mut);font-size:14px;line-height:1.55;margin-top:2px}
+.sheet .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.sheet .ask{color:var(--sel);font-weight:800;font-size:15px;flex-basis:100%}
+.sheet .warn{color:var(--warn);font-weight:700}
+@keyframes sheetin{from{transform:translateY(24px);opacity:0}}
+@media(prefers-reduced-motion:reduce){.sheet .in{animation:none}}
+.midr{display:flex;gap:8px;align-items:center;margin-left:auto}
+.btn.sm{font-size:14px;padding:6px 12px}
+.card.spl .pos{color:#bff3ea}
+.card.spl .art{font-size:clamp(10px,1.5vw,12px)}
 .status{font-weight:800}
 ol.log{margin:6px 0 0;padding-left:1.4em;font-size:14px;color:var(--mut);max-height:220px;overflow:auto}
 ol.log li.dm{color:var(--ink)}
@@ -221,10 +248,11 @@ ol.log li.dm{color:var(--ink)}
   <aside class="panel">
         <div class="box prompt" id="prompt" aria-live="polite"></div>
     <div class="box"><div class="status" id="status"></div><ol class="log" id="log"></ol>
-      <div class="ctrl" style="margin-top:12px"><button class="btn ghost" id="undo">一手戻す</button><button class="btn ghost" id="reset">最初から</button><button class="btn ghost" id="ans">答えを見る</button><button class="btn ghost" id="skip">とばす</button></div></div>
+      <div class="ctrl" style="margin-top:12px"><button class="btn ghost" id="reset">最初から</button><button class="btn ghost" id="ans">答えを見る</button><button class="btn ghost" id="skip">とばす</button></div></div>
     <div class="box sol" id="sol" hidden></div>
   </aside>
 </main>
+<div class="sheet" id="sheet" role="region" aria-label="選んだカード" aria-live="polite"><div class="in" id="sheetIn"></div></div>
 
 <section class="band rules"><details>
   <summary>この試作のルール(簡略版)</summary>
@@ -1105,6 +1133,11 @@ function clickId(id){
   G.sel={src:id,acts,ch:{}};render();
 }
 
+// 手札の魔法カードに出す効果の要点(全文はタップすると下のパネルに出る)
+const EQSUM={mega:'LPが少なければ元々の攻撃力2倍',unite:'自分の場1体につき+800',mage:'自分の魔法1枚につき+500',axe:'攻撃力+1000'};
+function spellSum(c){const e=c.eff;return esc(e==='pump'?`攻撃力+${c.n}`:e==='burn'?`${c.n}ダメージ`:e==='equip'?EQSUM[c.q]||'':e==='doubleType'?`${c.type}族の攻撃力2倍`
+  :e==='destroyMin'||e==='destroyMax'?`相手の${c.stat==='def'?'守備力':'攻撃力'}${e==='destroyMin'?'最低':'最高'}を破壊`
+  :{shrink:'元々の攻撃力を半分',grant:'貫通を与える',ec:'表示変更 か コントロール奪取',reborn:'墓地から特殊召喚',fusion:'融合召喚',chalice:'+400・効果無効',moon:'裏側守備にする',burial:'800払い墓地から特殊召喚',blackhole:'全モンスター破壊',crush:'守備表示1体を破壊',goat:'羊トークン4体',hammer:'攻撃表示で攻撃力最高を破壊',raigeki:'相手モンスター全破壊'}[e]||{normal:'通常魔法',quick:'速攻魔法',equip:'装備魔法'}[c.sub])}
 function cardHTML(m,id,side){
   const isM=!m.kind||m.kind==='monster';
   const cls=['card',isM?'mon':'spl'];
@@ -1126,14 +1159,56 @@ function cardHTML(m,id,side){
     if(m.pos==='def'||m.pos==='set')pos=m.pos==='set'?'<span class="pos set">裏側</span>':'<span class="pos">守備</span>';
     if(m.negated)art+='<br>効果無効';
   }else{
-    art={normal:'通常魔法',quick:'速攻魔法',equip:'装備魔法'}[m.sub];
-    st=m.n?`<b>+${m.n}</b>`:'';
+    pos=`<span class="pos">${{normal:'通常',quick:'速攻',equip:'装備'}[m.sub]||''}</span>`;
+    art=spellSum(m);
   }
-  return `<button class="${cls.join(' ')}" data-id="${id}" aria-label="${esc(m.name)}${pos?(m.pos==='set'?'(裏側守備表示)':'(守備表示)'):''}"><span class="nm">${pos}${side==='grave'?`<small class="own">${m.owner==='opp'?'相手':'自分'}</small>`:''}${esc(m.name)}</span><span class="art">${art}</span><span class="st">${st}</span></button>`;
+  return `<button class="${cls.join(' ')}" data-id="${id}" aria-label="${esc(m.name)}${isM&&pos?(m.pos==='set'?'(裏側守備表示)':'(守備表示)'):''}"><span class="nm">${pos}${side==='grave'?`<small class="own">${m.owner==='opp'?'相手':'自分'}</small>`:''}${esc(m.name)}</span><span class="art">${art}</span><span class="st">${st}</span></button>`;
+}
+
+// 相手LPが減った時の演出: 数字が転がるように減る、削れた分のバーが遅れて消える、ダメージ数字が飛ぶ、パネルが揺れる
+const LPA={key:null,shown:0,trail:0,from:0,trailFrom:0,to:0,t0:0,amp:0,raf:0,kill:false};
+const RM=matchMedia('(prefers-reduced-motion: reduce)');
+function fxLayer(){let f=$('fx');if(!f){f=document.createElement('div');f.id='fx';document.body.appendChild(f)}return f}
+function animLP(){
+  const s=G.s;if(!s||!G.cur)return;
+  const key=G.cur.id+'|'+s.start,to=Math.max(0,s.lp);
+  if(LPA.key!==key||to>LPA.to){cancelAnimationFrame(LPA.raf);Object.assign(LPA,{key,shown:to,trail:to,to,raf:0,kill:false});return paintLP(1e9)}
+  if(to<LPA.to)return hitLP(LPA.to-to,to);
+  paintLP(LPA.raf?performance.now()-LPA.t0:1e9);
+}
+function hitLP(dmg,to){
+  Object.assign(LPA,{from:LPA.shown,trailFrom:Math.max(LPA.trail,LPA.shown),to,t0:performance.now(),kill:to<=0,amp:to<=0?12:Math.min(9,3+dmg/450)});
+  const n=document.querySelector('.lp .num');
+  if(n){const r=n.getBoundingClientRect(),f=fxLayer(),d=document.createElement('div');
+    const br=document.querySelector('.lp .bar').getBoundingClientRect(),cx=br.left+br.width*(LPA.from+to)/2/(G.s.start||1);
+    d.className='dmg'+(LPA.kill?' kill':'');d.textContent='-'+dmg;d.style.left=Math.min(innerWidth-80,Math.max(80,cx))+'px';d.style.top=br.top+'px';f.appendChild(d);setTimeout(()=>d.remove(),1300);
+    if(LPA.kill&&!RM.matches){const fl=document.createElement('div');fl.className='flash';fl.style.setProperty('--x',r.left+r.width/2+'px');fl.style.setProperty('--y',r.top+r.height/2+'px');f.appendChild(fl);setTimeout(()=>fl.remove(),700)}}
+  cancelAnimationFrame(LPA.raf);paintLP(0);LPA.raf=requestAnimationFrame(lpFrame);
+}
+function lpFrame(now){
+  const t=now-LPA.t0,rm=RM.matches,e3=p=>1-Math.pow(1-p,3),eio=p=>p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2,cl=x=>Math.min(1,Math.max(0,x));
+  const p=cl((t-(rm?0:80))/(rm?150:720)),q=cl((t-(rm?0:380))/(rm?150:520));
+  LPA.shown=LPA.from+(LPA.to-LPA.from)*e3(p);LPA.trail=LPA.trailFrom+(LPA.to-LPA.trailFrom)*eio(q);
+  const end=LPA.kill?1300:950;
+  if(t<end){paintLP(t);LPA.raf=requestAnimationFrame(lpFrame)}else{LPA.raf=0;LPA.shown=LPA.trail=LPA.to;paintLP(1e9)}
+}
+function paintLP(t){
+  const lp=document.querySelector('.lp');if(!lp)return;
+  const n=lp.querySelector('.num'),bar=lp.querySelector('.bar'),st=G.s.start||1,rm=RM.matches;
+  n.textContent=Math.round(LPA.shown);
+  let tr=bar.querySelector('.trail');if(!tr){tr=document.createElement('b');tr.className='trail';bar.prepend(tr)}
+  tr.style.width=Math.max(0,LPA.trail)/st*100+'%';
+  const A=rm?0:LPA.amp*Math.max(0,1-t/(LPA.kill?650:480));
+  lp.style.transform=A>.2?`translate(${(A*Math.sin(t/11)).toFixed(1)}px,${(A*.5*Math.cos(t/15)).toFixed(1)}px)`:'';
+  lp.style.background=t<520?`rgba(255,107,107,${(.3*(1-t/520)).toFixed(3)})`:'';
+  n.style.transform=!rm&&t<280?`scale(${(1+.2*(1-t/280)).toFixed(3)})`:'';
+  n.style.color=t<220?'#fff':'';
+  const w=document.querySelector('.win');
+  if(w){const o=LPA.kill?Math.min(1,Math.max(0,(t-950)/300)):1;w.style.opacity=o<1?o:'';w.style.transform=o<1?`scale(${(1.05-.05*o).toFixed(3)})`:'';w.style.pointerEvents=o<1?'none':''}
 }
 
 // 守備表示のカードは横長のまま。文字があふれる時だけ説明の字を小さくする
-function fitDef(){document.querySelectorAll('.card.def').forEach(c=>{const a=c.querySelector('.art');let f=parseFloat(getComputedStyle(a).fontSize);while(c.scrollHeight>c.clientHeight+1&&f>8){f-=.5;a.style.fontSize=f+'px'}})}
+function fitDef(){document.querySelectorAll('.card.def,.card.spl:not(.gv)').forEach(c=>{const a=c.querySelector('.art');let f=parseFloat(getComputedStyle(a).fontSize);while(c.scrollHeight>c.clientHeight+1&&f>8){f-=.5;a.style.fontSize=f+'px'}})}
 document.fonts&&document.fonts.ready.then(fitDef);
 
 function render(){
@@ -1141,10 +1216,10 @@ function render(){
   persist();
   document.querySelectorAll('#lvseg button').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.lvl===G.lvl)));
   const rb=$('rkBadge'),ro=$('rkOpen');if(rb)rb.innerHTML=RKx()?RKx().badgeHTML():'';if(ro)ro.hidden=!RKx();
-  ['undo','reset','ans','skip'].forEach(i=>$(i).disabled=!s);
+  ['reset','ans','skip'].forEach(i=>$(i).disabled=!s);
   if(!s){
     $('board').innerHTML=`<div class="wait">${LVL[G.lvl]}の問題を作っています…${G.lvl===5?'<small>★8は1分ほどかかることがあります</small>':''}<small id="gprog">${G.job?`候補を ${G.job.n} 件調べました`:''}</small></div>`;
-    ['status','log','prompt'].forEach(i=>$(i).textContent='');$('sol').hidden=true;return;
+    ['status','log','prompt'].forEach(i=>$(i).textContent='');$('sol').hidden=true;hideSheet();return;
   }
   const k=G.sel&&curKey(G.sel);
   const dTgt=k&&G.sel.acts.some(a=>a[k]==='direct');
@@ -1154,7 +1229,7 @@ function render(){
    <div class="zl op"><span>相手フィールド</span></div>
    <div class="zone opz">${s.opp.map((o,j)=>cardHTML(o,'o'+j,'opp')).join('')||'<span class="empty">モンスターなし</span>'}</div>
    <div class="mid"><div class="phase"><span class="${ph==='main'?'on':''}">メイン1</span><span class="${battle?'on':''}">バトル</span><span class="${ph==='main2'?'on':''}">メイン2</span></div>
-     ${ph==='main'?`<button class="btn" id="toBattle" ${s.lp<=0?'disabled':''}>バトルフェイズへ</button>`:ph==='battle'?`<button class="btn ghost" id="toMain2" ${s.lp<=0||!legal(s).some(a=>a.t==='phase2')?'disabled':''}>メインフェイズ2へ</button>`:''}</div>
+     <div class="midr"><button class="btn ghost sm" id="undo" ${G.hist.length&&s.lp>0?'':'disabled'}>↶ 一手戻す</button>${ph==='main'?`<button class="btn" id="toBattle" ${s.lp<=0?'disabled':''}>バトルフェイズへ</button>`:ph==='battle'?`<button class="btn ghost" id="toMain2" ${s.lp<=0||!legal(s).some(a=>a.t==='phase2')?'disabled':''}>メインフェイズ2へ</button>`:''}</div></div>
    <div class="zone mez">${s.mine.map((m,j)=>cardHTML(m,'m'+j,'mine')).join('')||'<span class="empty">モンスターなし</span>'}</div>
    <div class="zl me"><span>自分フィールド・${s.summoned?'通常召喚:済':'通常召喚:未'}</span><span class="mylp">自分LP <b>${s.my}</b></span></div>
    <div class="zl"><span>手札</span></div>
@@ -1163,7 +1238,7 @@ function render(){
    ${s.sg.length?`<div class="zl"><span>魔法カードの墓地</span></div><div class="gzone">${s.sg.map((g,j)=>cardHTML(g,'s'+j,'sgrave')).join('')}</div>`:''}
    ${s.extra.length?`<div class="zl"><span>エクストラデッキ</span></div><div class="gzone">${s.extra.map((g,j)=>cardHTML(g,'x'+j,'extra')).join('')}</div>`:''}
    ${s.lp<=0?`<div class="win"><div><h2>LP 0</h2><p>削り切った! ${G.hist.length}手でクリア</p>${RKx()?`<p>${RKx().badgeHTML()}</p>`:''}<button class="btn" id="next">次の問題へ</button></div></div>`:''}`;
-  fitDef();
+  fitDef();animLP();
   renderPrompt();
   const dealt=s.start-s.lp,L=legal(s);
   let st=`与えたダメージ ${dealt} / 必要 ${s.start}`;
@@ -1172,7 +1247,6 @@ function render(){
   $('status').textContent=st;
   $('log').innerHTML=s.log.map(l=>`<li class="${l.includes('ダメージ')?'dm':''}">${esc(l)}</li>`).join('');
   $('log').scrollTop=1e5;
-  $('undo').disabled=!G.hist.length;
   $('ans').textContent=G.show?'答えを隠す':'答えを見る';
   const so=$('sol');so.hidden=!G.show;
   so.innerHTML=`<h2 style="font-size:18px;margin:0">解答</h2><ol>${pz.sol.map(x=>`<li>${esc(x)}</li>`).join('')}</ol><p>${esc(pz.why)}</p>`;
@@ -1221,9 +1295,12 @@ function mkPuzzle(e,seed,lv){
 function renderPrompt(){
   const s=G.s,el=$('prompt');
   if(s.lp<=0){el.innerHTML='<div class="hd">クリア</div><div class="tx">解答と解説は「答えを見る」で確認できます。</div>';return}
+  if(s.lp<=0||!G.sel)hideSheet();
   if(!G.sel){const H={main:['メインフェイズ1','手札や場のカードを選んで使う。準備ができたら「バトルフェイズへ」。'],battle:['バトルフェイズ','攻撃するモンスターを選ぶ。速攻魔法はまだ使える。攻撃後に魔法や効果を使うなら「メインフェイズ2へ」。'],main2:['メインフェイズ2','もう攻撃はできない。魔法や効果でダメージを与えられるなら使う。']}[s.phase];el.innerHTML=`<div class="hd">${H[0]}</div><div class="tx">${H[1]}</div>`;return}
   const c=findCard(G.sel.src),k=curKey(G.sel);
   const text=`<div class="hd">${esc(c.name)}</div><div class="tx">${esc(c.text||'')}</div>`;
+  const H2={main:'メインフェイズ1',battle:'バトルフェイズ',main2:'メインフェイズ2'}[s.phase];
+  el.innerHTML=`<div class="hd">${H2}</div><div class="tx">「${esc(c.name)}」を選択中。操作は画面下のパネルで。</div>`;
   let body='';
   if(!G.sel.acts.length){
     let w='今は使えません。';
@@ -1236,7 +1313,7 @@ function renderPrompt(){
     else if(c.kind==='monster')w=s.phase==='battle'?'バトルフェイズ中は召喚できません。':s.noSum?'スケープ・ゴートを使ったターンは召喚できません。':s.summoned?'通常召喚はターンに1回までです。':'リリースできるモンスターがいません。';
     else if(c.sub!=='quick'&&s.phase==='battle')w='通常魔法・装備魔法はメインフェイズでしか使えません。';
     else w='対象がいないため使えません。';
-    body=`<div class="tx warn" style="margin-top:6px">${w}</div>`;
+    body=`<div class="row"><span class="warn" style="flex:1">${w}</span><button class="btn ghost" id="cancel">閉じる</button></div>`;
   }else if(k==='mode'){
     const ms=[...new Set(G.sel.acts.map(a=>a.mode))];
     body=`<div class="row">${ms.map(m=>`<button class="btn" data-mode="${esc(m)}">${esc(MODE[m]||G.sel.acts.find(a=>a.mode===m).label||m)}</button>`).join('')}<button class="btn ghost" id="cancel">やめる</button></div>`;
@@ -1251,11 +1328,22 @@ function renderPrompt(){
       :tz.has('o')&&tz.has('m')?'対象のモンスターを選んでください(自分・相手どちらも可)。'
       :tz.has('o')?(c.eff&&c.eff.startsWith('destroy')?'破壊する相手モンスターを選んでください。':'対象の相手モンスターを選んでください。'):'対象の自分モンスターを選んでください。';
     const none=G.sel.acts.some(a=>a[k]==='none')?`<button class="btn" data-none="${k}">${k==='tgt2'?'1体だけにする':'対象を選ばない'}</button>`:'';
-    body=`<div class="row"><span style="color:var(--sel)">${G.sel.acts[0].t==='flip'?(tz.has('s')?'手札に加える魔法カードを墓地から選んでください。':k==='tgt2'?'2体目を選んでください。':'リバース効果の対象を選んでください。'):msg}</span>${none}<button class="btn ghost" id="cancel">やめる</button></div>`;
+    body=`<div class="row"><span class="ask">${G.sel.acts[0].t==='flip'?(tz.has('s')?'手札に加える魔法カードを墓地から選んでください。':k==='tgt2'?'2体目を選んでください。':'リバース効果の対象を選んでください。'):msg}</span>${none}<button class="btn ghost" id="cancel">やめる</button></div>`;
   }else{
     body=`<div class="row"><button class="btn" id="go">${G.sel.acts[0].t==='flip'?'反転召喚する':G.sel.acts[0].t==='pos'?'攻撃表示にする':G.sel.acts[0].kind==='envoy'?'除外する':G.sel.acts[0].t==='ss'?'特殊召喚する':G.sel.acts[0].t==='summon'?'召喚する':'発動する'}</button><button class="btn ghost" id="cancel">やめる</button></div>`;
   }
-  el.innerHTML=text+body;
+  showSheet(text+body);
+}
+function hideSheet(){const sh=$('sheet');if(sh&&sh.classList.contains('show')){sh.classList.remove('show');$('sheetIn').innerHTML='';document.body.style.paddingBottom=''}}
+function showSheet(html){
+  const sh=$('sheet');$('sheetIn').innerHTML=html;sh.classList.add('show');
+  const h=sh.firstElementChild.offsetHeight;document.body.style.paddingBottom=h+'px';
+  // 選べる対象がパネルに隠れていたら、見える位置までスクロールする
+  const T=[...document.querySelectorAll('#board .tgt')];if(!T.length)return;
+  const lim=innerHeight-h,vis=e=>{const r=e.getBoundingClientRect();return r.bottom>8&&r.top<lim-8};
+  if(T.some(vis))return;
+  const r=T[0].getBoundingClientRect();
+  scrollBy({top:r.top-Math.max(8,(lim-r.height)/2),behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
 }
 
 document.addEventListener('click',e=>{
