@@ -5,8 +5,8 @@
 <meta name="theme-color" content="#14161f">
 <meta name="description" content="遊戯王の「このターンで相手のライフを0にせよ」パズル。流れてくる盤面を削り切って、連続クリア数を競う。">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="殴り王（BEATKING）">
-<meta property="og:title" content="殴り王（BEATKING）｜LETHAL QUIZ">
+<meta property="og:site_name" content="殴り王（BeatKing）">
+<meta property="og:title" content="殴り王（BeatKing）｜遊戯王リーサルクイズ">
 <meta property="og:description" content="遊戯王の「このターンで相手のライフを0にせよ」パズル。流れてくる盤面を削り切って、連続クリア数を競う。">
 <script>
 window.__HOSTED = true;
@@ -75,7 +75,7 @@ if (!cfg || !cfg.apiKey) {
 </script>
 
 </head><body>
-<title>殴り王（BEATKING）｜LETHAL QUIZ</title>
+<title>殴り王（BeatKing）｜遊戯王リーサルクイズ</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&family=Chakra+Petch:wght@700&family=Space+Grotesk:wght@500&family=Noto+Serif+JP:wght@900&display=swap" rel="stylesheet">
@@ -181,7 +181,12 @@ ol.log li.dm{color:var(--ink)}
 .wait{padding:56px 8px;text-align:center;color:var(--mut);font-weight:700}
 .wait small{display:block;font-weight:500;margin-top:6px}
 .rules{max-width:1240px;margin:auto;padding-block:0 48px;color:var(--mut);font-size:14px}
-.rules h3{color:var(--ink);font-size:16px;font-weight:800;margin:0 0 6px}
+.rules details{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:0 16px}
+.rules details[open]{padding-bottom:14px}
+.rules summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:44px;color:var(--ink);font-size:15px;font-weight:800}
+.rules summary::-webkit-details-marker{display:none}
+.rules summary::after{content:"開く ▾";font-size:12px;font-weight:700;color:var(--mut);white-space:nowrap}
+.rules details[open] summary::after{content:"閉じる ▴"}
 .rules ul{margin:0;padding-left:1.2em;columns:2 300px;column-gap:40px}
 </style>
 
@@ -210,8 +215,8 @@ ol.log li.dm{color:var(--ink)}
   </aside>
 </main>
 
-<section class="band rules">
-  <h3>この試作のルール(簡略版)</h3>
+<section class="band rules"><details>
+  <summary>この試作のルール(簡略版)</summary>
   <ul>
     <li>カードの効果は問題に関わる部分だけを要約。自分のターン、メインフェイズ1から。自分のLPも0にしてはいけない。相手は何もしてこない(伏せカード・手札誘発なし)。</li>
     <li>通常召喚はターンに1回。リリースが必要なモンスターは自分の場から1体リリース。</li>
@@ -221,7 +226,7 @@ ol.log li.dm{color:var(--ink)}
     <li>相手の場にモンスターがいなければ直接攻撃できる。</li>
     <li>相手の裏側守備モンスターは、問題として中身を公開している。自分の裏側モンスターはメインフェイズに反転召喚でき、守備表示のモンスターは攻撃表示に変更できる(このターン召喚したものを除く)。</li>
   </ul>
-</section>
+</details></section>
 
 <script>
 // 殴り王のランキング(殴り算と同じ方式)
