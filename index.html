@@ -147,12 +147,18 @@ header p{margin:4px 0 0;color:var(--mut);font-weight:700}
 .card{width:clamp(64px,17vw,108px);aspect-ratio:5/7;border-radius:10px;padding:5px;display:flex;flex-direction:column;gap:3px;cursor:pointer;position:relative;border:2px solid #ffffff1f;transition:transform .15s,box-shadow .15s;font-size:13px;line-height:1.2;text-align:left;color:#fff;font-family:inherit;box-shadow:0 2px 6px #0006}
 .card.mon{background:linear-gradient(160deg,#d08a35,#7f4c16)}
 .card.spl{background:linear-gradient(160deg,#21a08f,#0f4f47)}
+.card.mon.nrm{background:linear-gradient(160deg,#d9b650,#7a5f18)}
+.card.mon.ex{background:linear-gradient(160deg,#8d5bb5,#4f2d6e)}
 .card .nm{font-weight:800;font-size:clamp(11px,1.6vw,14px);word-break:keep-all;overflow-wrap:anywhere;text-shadow:0 1px 0 #0006}
 .card .art{flex:1;border-radius:6px;background:#00000038;display:grid;place-items:center;font:700 clamp(10px,1.5vw,12px)/1.25 "M PLUS Rounded 1c",sans-serif;color:#fff;text-align:center;padding:2px}
 .card .st{font:800 clamp(12px,1.9vw,16px)/1 "M PLUS Rounded 1c",sans-serif;display:flex;justify-content:space-between;gap:2px 4px;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
 .card .st small{font-size:.75em;color:#ffe9a8}
 .card .up{color:#ffe27a}
-.card.def{aspect-ratio:7/5;width:clamp(86px,22vw,140px)}
+.card.def{aspect-ratio:5/4;width:clamp(116px,33vw,150px);overflow:hidden}
+.card.def .nm{word-break:normal}
+.card.def .art{line-height:1.2}
+.card .pos{float:right;margin:-5px -5px 2px 4px;font:800 10px/1 "M PLUS Rounded 1c",sans-serif;padding:4px 5px 4px 6px;border-radius:0 7px 0 8px;background:#00000073;color:#ffe27a}
+.card .pos.set{color:#c9d1ea}
 .card.def .st b:last-child{color:#ffe27a}
 .card.spent{filter:saturate(.3) brightness(.7)}
 .card.pick{border-color:var(--gold);transform:translateY(-6px);box-shadow:0 6px 18px #ffc94d59}
@@ -160,7 +166,7 @@ header p{margin:4px 0 0;color:var(--mut);font-weight:700}
 .lp.tgt{border-color:var(--gold);outline:none;cursor:pointer}
 @keyframes pulse{to{outline-offset:6px}}
 @media(prefers-reduced-motion:reduce){.tgt{animation:none}.card{transition:none}}
-@media(min-width:560px){.card{width:94px}.card.def{width:122px}.card.gv{width:66px}.card .nm{font-size:12px}.card .art{font-size:11px}.card .st{font-size:14px}.lp .num{font-size:48px}.zone{min-height:132px;gap:8px}}
+@media(min-width:560px){.card{width:94px}.card.def{width:150px}.card.gv{width:66px}.card .nm{font-size:12px}.card .art{font-size:11px}.card .st{font-size:14px}.lp .num{font-size:48px}.zone{min-height:132px;gap:8px}}
 .empty{color:var(--mut);font-size:14px}
 .win{position:absolute;inset:0;border-radius:16px;background:#14161fe8;display:grid;place-items:center;text-align:center;padding:20px}
 .win h2{font:800 clamp(44px,9vw,80px)/1 "M PLUS Rounded 1c",sans-serif;color:var(--gold);margin:0}
@@ -317,6 +323,8 @@ window.RK = (() => {
         try { const s = await rk.db.collection(COL).doc(rk.uid).get(); rk.mine = s.exists ? clean(s.id, s.data() || {}) : null; } catch (e) {}
         // 別の端末で伸ばした記録があれば、自己ベストとして手元にも反映する
         if (rk.mine && rk.mine.best > st.best) { st.best = rk.mine.best; st.bestAt = rk.mine.bestAt; changed(); }
+        // この端末で名前を入れていなければ、登録済みの名前を使う(空の名前で上書きしない)
+        if (rk.mine && !name && rk.mine.name) { name = rk.mine.name; ls.set(NAME, name); }
       }
       rk.state = 'ready';
     } catch (e) { rk.state = 'off'; }
@@ -426,8 +434,8 @@ ol.rk-list .v{font:800 20px "M PLUS Rounded 1c",sans-serif;font-variant-numeric:
     t.textContent = msg; t.hidden = false;
     clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 3200);
   }
-  // 称号(titles.js が window.TITLES.badgeHTML(best) を用意していれば行に出す。無ければ何も出さない)
-  const titleHTML = n => { try { const f = window.TITLES && window.TITLES.badgeHTML; return typeof f === 'function' ? (f(n) || '') : ''; } catch (e) { return ''; } };
+  // 称号(titles.js の window.TT.badgeHTML(best) があれば行に出す。無ければ何も出さない)
+  const titleHTML = n => { try { const T = window.TT || window.TITLES, f = T && T.badgeHTML; return typeof f === 'function' ? (f(n) || '') : ''; } catch (e) { return ''; } };
   function listHTML() {
     if (rk.state === 'init') return '<div class="rk-st">読み込み中…</div>';
     if (rk.state === 'off') return HOSTED ? '<div class="rk-st warn">ランキングに接続できません。通信状況を確認して、ページを再読み込みしてください。</div>'
@@ -622,7 +630,7 @@ window.TT = (() => {
     const g = document.createElement('div'); g.className = 'tt-get'; g.id = 'ttGet'; document.body.appendChild(g);
     g.onclick = e => {
       const a = e.target.closest('[data-act]'); if (!a && e.target !== g) return;
-      if (a && a.dataset.act === 'set') { st.cur = a.dataset.id; save(); paint(); }
+      if (a && a.dataset.act === 'set') { st.cur = a.dataset.tid; save(); paint(); }
       g.classList.remove('show'); setTimeout(nextPop, 200);
     };
     document.addEventListener('keydown', e => { if (e.key === 'Escape') { close(); g.classList.remove('show'); } });
@@ -642,7 +650,7 @@ window.TT = (() => {
     const g = document.getElementById('ttGet'); if (!g || g.classList.contains('show')) return;
     const t = queue.shift(); if (!t) return;
     g.innerHTML = `<div class="tt-box"><div class="tt-msg">称号を手に入れた!</div>${banner(t, { tag: 'div' })}
-      <div class="tt-acts"><button data-act="ok">とじる</button><button class="pri" data-act="set" data-id="${t.id}">この称号を表示する</button></div></div>`;
+      <div class="tt-acts"><button data-act="ok">とじる</button><button class="pri" data-act="set" data-tid="${t.id}">この称号を表示する</button></div></div>`;
     g.classList.add('show');
   }
   function check(silent) {
@@ -1102,11 +1110,12 @@ function cardHTML(m,id,side){
   const cls=['card',isM?'mon':'spl'];
   if((side==='opp'||side==='mine')&&(m.pos==='def'||m.pos==='set'))cls.push('def');
   if(side==='grave'||side==='extra'||side==='sgrave')cls.push('gv');
-  if(side==='extra')cls.push('ex');
+  if(isM&&(side==='extra'||m.mats))cls.push('ex');
+  else if(isM&&/^通常モンスター/.test(m.text||''))cls.push('nrm');
   if(side==='mine'&&G.s.phase!=='main'&&(m.noatk||m.att>=((m.traits||[]).includes('twice')?2:1)+(m.pend?1:0)))cls.push('spent');
   if(G.sel&&G.sel.src===id)cls.push('pick');
   if(G.sel){const k=curKey(G.sel);if(k&&G.sel.acts.some(a=>a[k]===id))cls.push('tgt')}
-  let art='',st='';
+  let art='',st='',pos='';
   if(isM){
     art=[m.type?m.type+'族':'',...(m.traits||[]).map(t=>TR[t])].filter(Boolean).join('<br>');
     if(m.tribute)art+='<br>リリース'+m.tribute+(m.tribute===2?'(この試作では召喚不可。融合素材用)':'');
@@ -1114,14 +1123,18 @@ function cardHTML(m,id,side){
     const up=m.bonus?` up`:'';
     if(side!=='mine')st=`<b class="${m.base!==undefined&&m.atk!==m.base?'up':''}">攻${m.atk}</b><b>守${m.def}</b>`;
     else{const a=atkOf(m,G.s);st=`<b class="${a!==m.atk?'up':''}">攻${a}</b>${a!==m.atk?`<small>元${m.atk}</small>`:''}`}
-    if(m.pos==='def'||m.pos==='set')art=(m.pos==='set'?'裏側守備':'守備表示')+(art?'<br>'+art:'');
+    if(m.pos==='def'||m.pos==='set')pos=m.pos==='set'?'<span class="pos set">裏側</span>':'<span class="pos">守備</span>';
     if(m.negated)art+='<br>効果無効';
   }else{
     art={normal:'通常魔法',quick:'速攻魔法',equip:'装備魔法'}[m.sub];
     st=m.n?`<b>+${m.n}</b>`:'';
   }
-  return `<button class="${cls.join(' ')}" data-id="${id}" aria-label="${esc(m.name)}"><span class="nm">${side==='grave'?`<small class="own">${m.owner==='opp'?'相手':'自分'}</small>`:''}${esc(m.name)}</span><span class="art">${art}</span><span class="st">${st}</span></button>`;
+  return `<button class="${cls.join(' ')}" data-id="${id}" aria-label="${esc(m.name)}${pos?(m.pos==='set'?'(裏側守備表示)':'(守備表示)'):''}"><span class="nm">${pos}${side==='grave'?`<small class="own">${m.owner==='opp'?'相手':'自分'}</small>`:''}${esc(m.name)}</span><span class="art">${art}</span><span class="st">${st}</span></button>`;
 }
+
+// 守備表示のカードは横長のまま。文字があふれる時だけ説明の字を小さくする
+function fitDef(){document.querySelectorAll('.card.def').forEach(c=>{const a=c.querySelector('.art');let f=parseFloat(getComputedStyle(a).fontSize);while(c.scrollHeight>c.clientHeight+1&&f>8){f-=.5;a.style.fontSize=f+'px'}})}
+document.fonts&&document.fonts.ready.then(fitDef);
 
 function render(){
   const s=G.s,pz=G.cur;
@@ -1150,6 +1163,7 @@ function render(){
    ${s.sg.length?`<div class="zl"><span>魔法カードの墓地</span></div><div class="gzone">${s.sg.map((g,j)=>cardHTML(g,'s'+j,'sgrave')).join('')}</div>`:''}
    ${s.extra.length?`<div class="zl"><span>エクストラデッキ</span></div><div class="gzone">${s.extra.map((g,j)=>cardHTML(g,'x'+j,'extra')).join('')}</div>`:''}
    ${s.lp<=0?`<div class="win"><div><h2>LP 0</h2><p>削り切った! ${G.hist.length}手でクリア</p>${RKx()?`<p>${RKx().badgeHTML()}</p>`:''}<button class="btn" id="next">次の問題へ</button></div></div>`:''}`;
+  fitDef();
   renderPrompt();
   const dealt=s.start-s.lp,L=legal(s);
   let st=`与えたダメージ ${dealt} / 必要 ${s.start}`;
