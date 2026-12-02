@@ -354,6 +354,13 @@ ol.log li.dm{color:var(--ink)}
 .rules summary::after{content:"開く ▾";font-size:12px;font-weight:700;color:var(--mut);white-space:nowrap}
 .rules details[open] summary::after{content:"閉じる ▴"}
 .rules ul{margin:0;padding-left:1.2em;columns:2 300px;column-gap:40px}
+/* ダメージステップ: 攻撃宣言したカードを少し浮かせて橙に、攻撃対象を赤く光らせる。当たる動きは「ダメージ計算へ」で出す */
+.card.dat{filter:none;transform:translateY(-8px);box-shadow:0 0 0 2px var(--accent),0 10px 22px #ff6b2c80}
+.card.dtg{animation:dtgP .8s ease-in-out infinite alternate}
+.card.dtg.tgt{animation:dtgP .8s ease-in-out infinite alternate,pulse 1s infinite alternate}
+@keyframes dtgP{from{box-shadow:0 0 0 2px #ff2e4d,0 0 6px #ff2e4d66}to{box-shadow:0 0 0 2px #ff2e4d,0 0 20px #ff2e4dcc}}
+.lp.dtg .bar{box-shadow:inset 0 0 0 1.5px #ffffff2e,0 0 0 2px #ff2e4d,0 0 14px #ff2e4d}
+@media(prefers-reduced-motion:reduce){.card.dtg{animation:none;box-shadow:0 0 0 2px #ff2e4d,0 0 14px #ff2e4dcc}}
 /* スマホ: スクロールせずに1画面で全部見えるように詰める(TJ 2026-12-02)。カードの幅 --cw は fitScreen() が画面の高さに合わせて決める */
 @media(max-width:559px){
 header.top{padding-block:6px 2px}
@@ -462,7 +469,7 @@ header.top .logo-tag{font-size:5px}
     <li>カードの効果は問題に関わる部分だけを要約。自分のターン、メインフェイズ1から。自分のLPも0にしてはいけない。通常モードでは相手は何もしてこない(伏せカード・手札誘発なし)。</li>
     <li>伏せありモード: 相手の伏せカードは中身を公開している。相手はあなたに一番不利なタイミング・対象で発動する(発動しないこともある)。どう返されてもLPを0にできる手順が正解。ランキング・称号は通常モードのみ。</li>
     <li>通常召喚はターンに1回。リリースが必要なモンスターは自分の場から1体リリース。</li>
-    <li>通常魔法・装備魔法はメインフェイズのみ。速攻魔法はバトルフェイズ中も使える。魔法カードはメインフェイズに伏せる(セット)こともでき、魔導師の力の枚数に数える。伏せた通常魔法・装備魔法はあとのメインフェイズに発動できる(速攻魔法は伏せたターンには発動できない)。</li>
+    <li>通常魔法・装備魔法はメインフェイズのみ。速攻魔法はバトルフェイズ中も使える。魔法カードはメインフェイズに伏せる(セット)こともでき、魔導師の力の枚数に数える。伏せた通常魔法・装備魔法はあとのメインフェイズに発動できる(速攻魔法は伏せたターンには発動できない)。攻撃を宣言したあと、ダメージ計算の前(ダメージステップ)には、攻撃力・守備力を変える速攻魔法(突進・収縮・禁じられた聖杯・リミッター解除)だけ使える。裏側守備のモンスターはダメージステップの始めに表になる。</li>
     <li>バトルフェイズの後にメインフェイズ2がある(エンドフェイズは省略)。</li>
     <li>攻撃表示同士は攻撃力の差がダメージ。守備表示への攻撃はダメージなし(貫通を除く)。</li>
     <li>相手の場にモンスターがいなければ直接攻撃できる。</li>
@@ -1022,6 +1029,7 @@ const hasMage=s=>[...s.hand,...(s.myst||[]),...s.sg].some(c=>c.q==='mage')||s.mi
 function legal(s){
   const r=[];if(s.lp<=0||s.my<=0)return r;
   if(s.pend)return s.pend.k==='trap'?trapOpts(s):oppFlipOpts(s);
+  if(s.dstep)return dstepOpts(s);
   const main=isMain(s),canSum=!s.noSum&&s.mine.length<5;
   if(s.phase==='main')r.push({t:'phase'});
   s.hand.forEach((c,h)=>{
@@ -1172,7 +1180,7 @@ function apply0(s0,act){
     else if(A===o.atk){L(m.name+' と '+o.name+' が相打ち('+A+')');killMine(m);kO()}
     else{meHit(o.atk-A,m.name+'('+A+')が '+o.name+'('+o.atk+')に返り討ち');killMine(m)}
   }else{
-    const wasSet=o.pos==='set';if(wasSet){o.pos='def';L(o.name+' が表になった')}
+    const wasSet=o.pos==='set'||!!o.dset;delete o.dset;if(o.pos==='set'){o.pos='def';L(o.name+' が表になった')}
     if(A>o.def){L(m.name+'('+A+')が守備表示の '+o.name+'(守'+o.def+')を攻撃');if(pierce)dmg(A-o.def,'貫通');kO()}
     else if(A===o.def)L(m.name+'('+A+')と守備力 '+o.def+' が同じ。何も起きない');
     else meHit(o.def-A,m.name+'('+A+')は守備力 '+o.def+' に跳ね返された');
@@ -1264,6 +1272,14 @@ function apply(s0,act){
   const T=s0.ost||[];
   if(T.length&&!act.pn&&['summon','ss','flip','spell'].includes(act.t)&&T.some(c=>c.tr==='decree')){const s=clone(s0);s.pend={k:'trap',w:'neg',act};return s}
   if(T.length&&act.t==='attack'&&!act.pa&&T.some(c=>c.w==='atk')){const s=clone(s0);s.pend={k:'trap',w:'atk',act};return s}
+  if(act.t==='dmg')return dmgRes(s0);
+  if(act.t==='attack'&&!act.pd&&s0.hand.some(c=>DSE.has(c.eff))){
+    // ダメージステップ: 攻撃宣言(と相手の伏せの判断)のあと、ダメージ計算の前に攻撃力・守備力を変える速攻魔法を使える
+    const s=clone(s0),m=s.mine[act.a];m.dat=1;let o=null;
+    if(act.tgt!=='direct'){o=s.opp[ix(act.tgt)];o.dtg=1;if(o.pos==='set'){o.pos='def';o.dset=1;s.log.push(o.name+' が表になった')}}
+    s.log.push(m.name+' が'+(o?' '+o.name+' に':'直接')+'攻撃(ダメージステップ)');
+    s.dstep={act};return s;
+  }
   const s=apply0(s0,act);
   const ids=[];s.mine.forEach((m,i)=>{if(m.sumk){ids.push({i,k:m.sumk});delete m.sumk}});
   if(ids.length&&!s.pend&&s.lp>0&&(s.ost||[]).some(c=>trapOK(c,s,{w:'sum',ids})))s.pend={k:'trap',w:'sum',ids};
@@ -1272,6 +1288,23 @@ function apply(s0,act){
 
 // 探索用に説明文を落とした軽い複製(状態のコピーと記録のキーが小さくなり、探索が速くなる)
 function lean(x){return JSON.parse(JSON.stringify(x,(k,v)=>k==='text'?undefined:v))}
+
+// ---- ダメージステップ ----
+// 使えるのは攻撃力・守備力を変える速攻魔法だけ(突進・収縮・禁じられた聖杯・リミッター解除)
+const DSE=new Set(['pump','shrink','chalice','doubleType']);
+function dstepOpts(s){
+  const t={...s,dstep:null,phase:'battle',myst:[]},r=[{t:'dmg'}];
+  legal(t).forEach(a=>{if(a.t==='spell'&&!a.fs&&DSE.has(s.hand[a.h].eff))r.push(a)});
+  return r;
+}
+function dmgRes(s0){
+  const s=clone(s0),act=s.dstep.act;s.dstep=null;
+  const a=s.mine.findIndex(m=>m.dat),j=s.opp.findIndex(o=>o.dtg);
+  s.mine.forEach(m=>delete m.dat);s.opp.forEach(o=>delete o.dtg);
+  if(a<0){s.opp.forEach(o=>delete o.dset);s.log.push('攻撃したモンスターがいなくなった');return s}
+  if(act.tgt!=='direct'&&j<0){s.mine[a].att++;s.mine.forEach(x=>{if(x!==s.mine[a])x.pend=false});s.log.push('攻撃対象がいなくなったので、攻撃は終わった');return s}
+  return apply(s,{...act,a,tgt:act.tgt==='direct'?'direct':'o'+j,pa:1,pd:1});
+}
 
 const C={
 BEWD:{name:'青眼の白龍',atk:3000,def:2500,type:'ドラゴン',text:'通常モンスター。レベル8。'},
@@ -1420,7 +1453,7 @@ exactLP(p){
 },
 actKey(s,a){const n=(id)=>id==null?'':id==='direct'?'直接':id[0]==='m'?s.mine[+id.slice(1)].name:id[0]==='o'?s.opp[+id.slice(1)].name:id[0]==='g'?s.grave[+id.slice(1)].name:id[0]==='t'?s.ost[+id.slice(1)].name:'';
   if(a.t==='attack')return s.mine[a.a].name+'>'+n(a.tgt);
-  if(a.t==='phase'||a.t==='phase2'||a.t==='oflip'||a.t==='trap')return '';
+  if(a.t==='phase'||a.t==='phase2'||a.t==='oflip'||a.t==='trap'||a.t==='dmg')return '';
   if(a.t==='pos')return s.mine[a.a].name+'#pos';
   if(a.t==='flip')return s.mine[a.a].name+'#flip>'+n(a.tgt)+n(a.tgt2)+(a.tgt&&a.tgt[0]==='s'?s.sg[+a.tgt.slice(1)].name:'');
   if(a.t==='eff')return s.mine[a.a].name+'#'+a.kind+n(a.rel)+'>'+n(a.tgt);
@@ -1463,7 +1496,7 @@ fromBank(b,lvl,mode){try{
 }catch(e){return null}},
 };
 // 作り置き(bank.py が書き換える。キーは問題の列: 3/4/5=通常、s3/s4/s5=伏せあり)
-GEN.BANK={"s3":[[31000060,2950,2,0.00442],[31000090,3100,6,0.00386],[31000094,2250,2,0.00453],[31000214,7000,7,0.01409],[31000273,3200,2,0.0042],[31000362,1500,4,0.02224],[31000465,2800,2,0.00068],[31000487,5700,2,0.01863],[31000521,4000,10,0.02458],[31000526,1500,6,0.01486],[31000604,2100,7,0.01149],[31000715,3300,3,0.00567],[31000722,2600,2,0.00095],[31000736,2050,1,0.00436],[31000783,3100,1,0.01493],[31000850,4300,3,0.01567],[31000858,2500,2,0.00469],[31000862,3600,2,0.00049],[31000956,1500,3,0.00609],[31000963,2100,3,0.01648],[31000986,3300,2,0.01641],[31001025,4200,1,0.01935],[31001053,4100,2,0.01064],[31001081,2500,4,0.0044],[31001100,2400,4,0.00133],[31001261,3100,1,0.01],[31001305,2100,3,0.01274],[31001352,5950,4,0.00035],[31001380,1750,1,0.00404],[31001438,6300,3,0.00411],[31001466,2200,6,0.01297],[31001541,2100,3,0.01863],[31001587,3000,8,0.0007],[31001606,5100,2,0.00776],[31001615,1650,3,0.02012],[31001621,3400,2,0.02841],[31001622,6300,1,0.017]],"s5":[[51001332,5650,3,0.00111],[51001748,6600,2,0.00035],[51002260,4000,3,0.00144],[51003260,4000,1,0.00013],[51003267,4000,3,0.00258],[51003652,3500,2,0.00051],[51004322,3000,2,0.00186],[51005582,7500,2,0.00089],[51005983,3000,3,0.00294],[51006240,7300,1,0.0003],[52000028,6225,2,0.00044],[52000214,3400,1,0.00218],[52000268,6100,3,0.00155],[52000419,4300,1,0.00199],[52000860,5650,2,0.00278],[52001150,6300,1,0.00133],[52001684,3650,1,0.00072],[52001749,3700,1,0.00133],[52002160,7400,1,0.00115],[52002394,11200,1,0.00224],[52004751,3700,1,0.00107]],"s4":[[41000280,2600,1,0.00574],[41000366,3400,3,0.0019],[41000431,5750,1,0.00126],[41000615,2900,1,0.00051],[41000855,3450,2,0.00137],[41001534,2500,3,0.00111],[41001717,6600,2,0.00135],[41001930,3400,4,0.00932],[41001988,2700,3,0.00118],[41002077,4100,4,0.00277],[41002271,6600,2,0.00214],[41002428,3800,2,0.00634],[41002641,4650,1,0.00192],[41002811,3150,2,0.00666],[41002881,4600,2,0.00641],[41003054,2800,2,0.00718],[41003500,3100,2,0.00172],[41003636,3500,1,0.00224],[41003942,3000,1,0.0004],[41004368,3800,1,0.00568],[41004486,4600,1,0.00959],[41004760,2500,3,0.00151],[41004956,14650,3,0.00468],[41004996,2900,3,0.00806],[41005064,5550,2,0.00644],[41005631,3800,3,0.00077],[41005688,5300,4,0.00243],[41005899,3050,4,0.00137]],"5":[[50000074,5600,2,0.00106],[50000214,6400,2,0.00132],[50000451,5500,1,0.00064],[50000510,13300,2,0.00102],[50000708,13000,2,0.00094],[50000719,6000,2,0.00103],[50000860,6350,1,0.00134],[50000870,5800,2,0.00068],[50001143,13700,2,0.00046],[50001152,14900,1,0.00145],[50001237,6900,2,0.0009],[50001417,5600,2,0.00071],[50001425,14200,1,0.00037],[50001659,6000,2,0.00086],[50001841,6800,2,0.00196],[50002302,5950,1,0.00068],[50002484,12000,1,0.00183],[50002551,8450,1,0.00187],[50003129,12700,1,0.00095],[50003137,9600,1,0.00129],[50003216,19300,1,0.00059],[50003480,15000,2,0.00169],[50003514,5200,2,0.00038],[50003678,5300,2,0.0016],[50003743,16100,1,0.00058],[50003908,5200,1,0.00181],[50003918,8100,2,0.00197],[50003982,5350,2,0.001],[50004141,5650,1,0.00125],[50004186,7500,1,0.00198],[50004387,6600,2,0.00137],[50004667,6750,1,0.0004],[50004740,6300,1,0.00136],[50004782,10600,2,0.00113],[50004792,5750,1,0.00025],[50004867,6250,1,0.00173],[50004901,7200,1,0.00175],[50004944,14900,1,0.00033],[50005277,6400,2,0.00039],[50005282,5300,2,0.00044],[50005332,7300,2,0.00136],[50005421,7900,2,0.00143],[50005534,9200,1,0.00099],[50005646,6900,2,0.00041],[50005814,8300,1,0.0017],[50005850,6400,1,2e-05],[50005984,6500,1,0.00125],[50006129,7000,1,0.00107],[50006174,6800,1,0.00168],[50006271,6600,1,0.00057]]};
+GEN.BANK={"s3":[[31000060,2950,2,0.00442],[31000090,3100,6,0.00386],[31000094,2250,2,0.00453],[31000214,7000,7,0.01409],[31000273,3200,2,0.0042],[31000362,1500,4,0.02224],[31000465,2800,2,0.00068],[31000487,5700,2,0.01863],[31000521,4000,10,0.02458],[31000526,1500,6,0.01486],[31000604,2100,7,0.01149],[31000715,3300,3,0.00567],[31000722,2600,2,0.00095],[31000736,2050,1,0.00436],[31000783,3100,1,0.01493],[31000850,4300,3,0.01567],[31000858,2500,2,0.00469],[31000862,3600,2,0.00049],[31000963,2100,3,0.01648],[31000986,3300,2,0.01641],[31001025,4200,1,0.01935],[31001053,4100,2,0.01064],[31001081,2500,4,0.0044],[31001100,2400,4,0.00133],[31001261,3100,1,0.01],[31001305,2100,3,0.01274],[31001380,1750,1,0.00404],[31001438,6300,3,0.00411],[31001466,2200,6,0.01297],[31001541,2100,3,0.01863],[31001606,5100,2,0.00776],[31001621,3400,2,0.02841],[31001622,6300,1,0.017]],"s5":[[51001332,5650,3,0.00111],[51001748,6600,2,0.00035],[51002260,4000,3,0.00144],[51003260,4000,1,0.00013],[51003267,4000,3,0.00258],[51003652,3500,2,0.00051],[51004322,3000,2,0.00186],[51005582,7500,2,0.00089],[51006240,7300,1,0.0003],[52000028,6225,2,0.00044],[52000214,3400,1,0.00218],[52000419,4300,1,0.00199],[52000860,5650,2,0.00278],[52001150,6300,1,0.00133],[52001684,3650,1,0.00072],[52001749,3700,1,0.00133],[52002160,7400,1,0.00115],[52002394,11200,1,0.00224],[52004751,3700,1,0.00107]],"s4":[[41000280,2600,1,0.00574],[41000366,3400,3,0.0019],[41000615,2900,1,0.00051],[41000855,3450,2,0.00137],[41001534,2500,3,0.00111],[41001717,6600,2,0.00135],[41001930,3400,4,0.00932],[41001988,2700,3,0.00118],[41002077,4100,4,0.00277],[41002271,6600,2,0.00214],[41002428,3800,2,0.00634],[41002641,4650,1,0.00192],[41002811,3150,2,0.00666],[41002881,4600,2,0.00641],[41003054,2800,2,0.00718],[41003500,3100,2,0.00172],[41003636,3500,1,0.00224],[41003942,3000,1,0.0004],[41004368,3800,1,0.00568],[41004486,4600,1,0.00959],[41004956,14650,3,0.00468],[41004996,2900,3,0.00806],[41005064,5550,2,0.00644],[41005688,5300,4,0.00243],[41005899,3050,4,0.00137]],"5":[[50000074,5600,2,0.00106],[50000214,6400,2,0.00132],[50000451,5500,1,0.00064],[50000510,13300,2,0.00102],[50000708,13000,2,0.00094],[50000719,6000,2,0.00103],[50000860,6350,1,0.00134],[50000870,5800,2,0.00068],[50001143,13700,2,0.00046],[50001152,14900,1,0.00145],[50001417,5600,2,0.00071],[50001425,14200,1,0.00037],[50001659,6000,2,0.00086],[50001841,6800,2,0.00196],[50002302,5950,1,0.00068],[50002484,12000,1,0.00183],[50002551,8450,1,0.00187],[50003129,12700,1,0.00095],[50003137,9600,1,0.00129],[50003216,19300,1,0.00059],[50003480,15000,2,0.00169],[50003514,5200,2,0.00038],[50003678,5300,2,0.0016],[50003908,5200,1,0.00181],[50003918,8100,2,0.00197],[50003982,5350,2,0.001],[50004141,5650,1,0.00125],[50004186,7500,1,0.00198],[50004387,6600,2,0.00137],[50004667,6750,1,0.0004],[50004740,6300,1,0.00136],[50004782,10600,2,0.00113],[50004867,6250,1,0.00173],[50004901,7200,1,0.00175],[50004944,14900,1,0.00033],[50005277,6400,2,0.00039],[50005282,5300,2,0.00044],[50005332,7300,2,0.00136],[50005534,9200,1,0.00099],[50005646,6900,2,0.00041],[50005814,8300,1,0.0017],[50005850,6400,1,2e-05],[50005984,6500,1,0.00125],[50006129,7000,1,0.00107],[50006174,6800,1,0.00168],[50006271,6600,1,0.00057]]};
 
 
 const $=id=>document.getElementById(id);
@@ -1517,6 +1550,7 @@ function trapBan(name){const f=fxLayer(),b=document.createElement('div');b.class
 function act(a){
   const fx=fxBefore(a);
   G.hist.push(G.s);G.s=apply(G.s,a);G.sel=null;
+  if(fx&&a.t==='attack'&&G.s.dstep){fx.declare=1;FX.delay=0} // 攻撃宣言で止まる時は、構えるだけで当てない
   // 相手の番(リバース効果・伏せカード)。相手はこちらに一番不利な選択をする。発動が続くこともある
   for(let i=0;G.s.pend&&i<8;i++){const o=worstOpp(G.s);if(o.t==='trap'&&o.i>=0)trapBan(G.s.ost[o.i].name);G.s=apply(G.s,o)}
   if(G.s.lp<=0)RKx()?.onClear();else if(!legal(G.s).length)RKx()?.onFail('行き詰まった');
@@ -1570,6 +1604,7 @@ function cardHTML(m,id,side){
   const isM=!m.kind||m.kind==='monster';
   const cls=['card',isM?'mon':'spl'];
   if((side==='opp'||side==='mine')&&(m.pos==='def'||m.pos==='set'))cls.push('def');
+  if(m.dat)cls.push('dat');if(m.dtg)cls.push('dtg');
   if((side==='opp'||side==='mine')&&m.pos==='set')cls.push('set');
   if(side==='grave'||side==='extra'||side==='sgrave')cls.push('gv');
   if(isM&&(side==='extra'||m.mats))cls.push('ex');
@@ -1660,8 +1695,10 @@ document.fonts&&document.fonts.ready.then(fitDef);
 
 // 攻撃の動き: 攻撃したカードが相手に飛んでいき、当たった所が光って揺れる。破壊されたカードは割れて飛び散る
 const IMPACT=240,FX={delay:0,from:null};
-function ghost(html,r){const g=document.createElement('div');g.className='gh';g.style.cssText=`left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px`;g.innerHTML=html;const c=g.firstElementChild;c?.classList.remove('tgt','pick','hov','canatk');c?.removeAttribute('data-id');c?.style.removeProperty('visibility');c?.style.removeProperty('opacity');fxLayer().appendChild(g);return g}
+function ghost(html,r){const g=document.createElement('div');g.className='gh';g.style.cssText=`left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px`;g.innerHTML=html;const c=g.firstElementChild;c?.classList.remove('tgt','pick','hov','canatk','dtg');c?.removeAttribute('data-id');c?.style.removeProperty('visibility');c?.style.removeProperty('opacity');fxLayer().appendChild(g);return g}
 function fxBefore(a){
+  // ダメージステップ: 当たる動きは「ダメージ計算へ」(t:'dmg')で出す。宣言した攻撃を印(dat/dtg)から組み立てる
+  if(a.t==='dmg'&&G.s&&G.s.dstep){const s=G.s,d=s.dstep.act,mi=s.mine.findIndex(m=>m.dat),oj=s.opp.findIndex(o=>o.dtg);if(mi>=0&&(d.tgt==='direct'||oj>=0))a={t:'attack',a:mi,tgt:d.tgt==='direct'?'direct':'o'+oj}}
   FX.delay=0;if(RM.matches||!G.s||!(a.t==='attack'||a.t==='spell'&&!a.mode&&!a.rel)){FX.from=null;return null}
   const s=G.s,sn=(arr,p)=>arr.map((m,i)=>{const el=document.querySelector(`#board [data-id="${p}${i}"]`);return{name:m.name,r:el&&el.getBoundingClientRect(),html:el&&el.outerHTML}});
   const o={a,opp:sn(s.opp,'o'),mine:sn(s.mine,'m'),lp:s.lp};
@@ -1674,6 +1711,7 @@ function fxAfter(o){
   const s=G.s,match=(b,af)=>{let j=0;return b.map(x=>{let k=j;while(k<af.length&&af[k].name!==x.name)k++;if(k<af.length){j=k+1;return k}return -1})};
   const mo=match(o.opp,s.opp),mm=match(o.mine,s.mine),A=o.a.t==='attack'?o.a.a:-1;
   const gone=[...o.opp.filter((x,i)=>mo[i]<0),...o.mine.filter((x,i)=>mm[i]<0&&i!==A)].filter(x=>x.r).map(x=>ghost(x.html,x.r));
+  if(o.declare){gone.forEach(shatter);const e=mm[A]>=0&&document.querySelector(`#board [data-id="m${mm[A]}"]`);if(e&&o.tr){const r=e.getBoundingClientRect(),dx=o.tr.left+o.tr.width/2-r.left-r.width/2,dy=o.tr.top+o.tr.height/2-r.top-r.height/2;FX.until=performance.now()+420;e.animate([{transform:'none'},{transform:`translate(${(dx*.16).toFixed(1)}px,${(dy*.16-8).toFixed(1)}px) scale(1.06)`,offset:.5},{transform:'translateY(-8px)'}],{duration:420,easing:'cubic-bezier(.3,.7,.4,1)'})}HAP.buzz([14],[0]);return}
   if(!o.src){gone.forEach(shatter);return}
   FX.until=performance.now()+IMPACT+320;
   const nid=mm[A]>=0?'m'+mm[A]:null,hideNew=()=>{const e=nid&&document.querySelector(`#board [data-id="${nid}"]`);if(e)e.style.visibility='hidden';return e};
@@ -1829,12 +1867,12 @@ function render(){
   const dTgt=k&&G.sel.acts.some(a=>a[k]==='direct');
   const battle=s.phase==='battle',ph=s.phase;
   $('board').innerHTML=`
-   <div class="lp${dTgt?' tgt':''}" data-id="direct" data-d="${String(s.start).length}"><span class="lbl">相手LP</span><span class="num">${s.lp}</span><span class="bar"><i style="width:${s.lp/s.start*100}%"></i></span></div>
+   <div class="lp${dTgt?' tgt':''}${s.dstep&&s.dstep.act.tgt==='direct'?' dtg':''}" data-id="direct" data-d="${String(s.start).length}"><span class="lbl">相手LP</span><span class="num">${s.lp}</span><span class="bar"><i style="width:${s.lp/s.start*100}%"></i></span></div>
    <div class="zl op"><span>相手フィールド</span></div>
    ${G.mode==='set'||(s.ost&&s.ost.length)||(pz&&pz.ost)?`<div class="zone stz">${(s.ost||[]).map((c,j)=>cardHTML(c,'t'+j,'opp')).join('')||'<span class="empty">伏せカードなし</span>'}</div>`:''}
    <div class="zone opz">${s.opp.map((o,j)=>cardHTML(o,'o'+j,'opp')).join('')||'<span class="empty">モンスターなし</span>'}</div>
    <div class="mid"><div class="phase"><span class="${ph==='main'?'on':''}">メイン1</span><span class="${battle?'on':''}">バトル</span><span class="${ph==='main2'?'on':''}">メイン2</span></div>
-     <div class="midr"><button class="rulelink" id="rulesBtn" type="button">ルール</button><button class="btn ghost sm" id="undo" ${G.hist.length&&s.lp>0?'':'disabled'}>↶ 一手戻す</button>${ph==='main'?`<button class="btn" id="toBattle" ${s.lp<=0?'disabled':''}>バトルフェイズへ</button>`:ph==='battle'?`<button class="btn ghost" id="toMain2" ${s.lp<=0||!legal(s).some(a=>a.t==='phase2')?'disabled':''}>メインフェイズ2へ</button>`:''}</div></div>
+     <div class="midr"><button class="rulelink" id="rulesBtn" type="button">ルール</button><button class="btn ghost sm" id="undo" ${G.hist.length&&s.lp>0?'':'disabled'}>↶ 一手戻す</button>${ph==='main'?`<button class="btn" id="toBattle" ${s.lp<=0?'disabled':''}>バトルフェイズへ</button>`:s.dstep?`<button class="btn" id="toDmg" ${s.lp<=0?'disabled':''}>ダメージ計算へ</button>`:ph==='battle'?`<button class="btn ghost" id="toMain2" ${s.lp<=0||!legal(s).some(a=>a.t==='phase2')?'disabled':''}>メインフェイズ2へ</button>`:''}</div></div>
    <div class="zone mez">${s.mine.map((m,j)=>cardHTML(m,'m'+j,'mine')).join('')||'<span class="empty">モンスターなし</span>'}</div>
    ${(s.myst||[]).length?`<div class="zone stz" aria-label="自分の魔法・罠ゾーン">${s.myst.map((c,j)=>cardHTML(c,'f'+j,'myst')).join('')}</div>`:''}
    <div class="zl me"><span>自分フィールド・${s.summoned?'通常召喚:済':'通常召喚:未'}</span><span class="mylp">自分LP <b>${s.my}</b></span></div>
@@ -1914,7 +1952,7 @@ function renderPrompt(){
   const s=G.s,el=$('prompt');
   if(s.lp<=0){hideSheet();el.innerHTML='<div class="hd">クリア</div><div class="tx">解答と解説は「答えを見る」で確認できます。</div>';return}
   if(s.lp<=0||!G.sel)hideSheet();
-  if(!G.sel){const H={main:['メインフェイズ1','手札や場のカードを選んで使う。準備ができたら「バトルフェイズへ」。'],battle:['バトルフェイズ','攻撃するモンスターを選ぶ。速攻魔法はまだ使える。攻撃後に魔法や効果を使うなら「メインフェイズ2へ」。'],main2:['メインフェイズ2','もう攻撃はできない。魔法や効果でダメージを与えられるなら使う。']}[s.phase];el.innerHTML=`<div class="hd">${H[0]}</div><div class="tx">${H[1]}</div>`;return}
+  if(!G.sel){const H={main:['メインフェイズ1','手札や場のカードを選んで使う。準備ができたら「バトルフェイズへ」。'],battle:['バトルフェイズ','攻撃するモンスターを選ぶ。速攻魔法はまだ使える。攻撃後に魔法や効果を使うなら「メインフェイズ2へ」。'],main2:['メインフェイズ2','もう攻撃はできない。魔法や効果でダメージを与えられるなら使う。'],dstep:['ダメージステップ','ダメージ計算の前に、攻撃力・守備力を変える速攻魔法(突進・収縮・禁じられた聖杯・リミッター解除)を使える。終わったら「ダメージ計算へ」。']}[s.dstep?'dstep':s.phase];el.innerHTML=`<div class="hd">${H[0]}</div><div class="tx">${H[1]}</div>`;return}
   const c=findCard(G.sel.src),k=curKey(G.sel);
   const text=`<div class="hd">${esc(c.name)}</div><div class="meta">${cardMeta(c,G.sel.src)}</div><div class="tx">${esc(c.text||'')}</div>`;
   const H2={main:'メインフェイズ1',battle:'バトルフェイズ',main2:'メインフェイズ2'}[s.phase];
@@ -1987,7 +2025,7 @@ function showSheet(html){
 }
 
 document.addEventListener('click',e=>{
-  const t=e.target.closest('[data-lvl],[data-none],[data-opt],#toMain2,[data-mode],[data-id],#toBattle,#undo,#reset,#ans,#skip,#next,#go,#cancel,#rkOpen,#setc');if(!t)return;
+  const t=e.target.closest('[data-lvl],[data-none],[data-opt],#toMain2,#toDmg,[data-mode],[data-id],#toBattle,#undo,#reset,#ans,#skip,#next,#go,#cancel,#rkOpen,#setc');if(!t)return;
   if(t.dataset.lvl)return setLevel(+t.dataset.lvl);
   if(t.dataset.mode)return void choose('mode',t.dataset.mode);
   if(t.dataset.opt)return void choose('opt',t.dataset.opt);
@@ -1998,6 +2036,7 @@ document.addEventListener('click',e=>{
   if(!G.s&&id!=='next')return;
   if(id==='toBattle')return act({t:'phase'});
   if(id==='toMain2')return act({t:'phase2'});
+  if(id==='toDmg')return act({t:'dmg'});
   if(id==='undo'&&G.hist.length){RKx()?.onFail('一手戻した');G.s=G.hist.pop();G.sel=null;return render()}
   if(id==='reset'){RKx()?.onFail('最初からやり直した');G.s=init(G.cur);G.hist=[];G.sel=null;return render()}
   if(id==='ans'){G.show=!G.show;if(G.show&&G.s.lp>0)RKx()?.onFail('答えを見た');return render()}
@@ -2078,6 +2117,7 @@ const hasMage=s=>[...s.hand,...(s.myst||[]),...s.sg].some(c=>c.q==='mage')||s.mi
 function legal(s){
   const r=[];if(s.lp<=0||s.my<=0)return r;
   if(s.pend)return s.pend.k==='trap'?trapOpts(s):oppFlipOpts(s);
+  if(s.dstep)return dstepOpts(s);
   const main=isMain(s),canSum=!s.noSum&&s.mine.length<5;
   if(s.phase==='main')r.push({t:'phase'});
   s.hand.forEach((c,h)=>{
@@ -2228,7 +2268,7 @@ function apply0(s0,act){
     else if(A===o.atk){L(m.name+' と '+o.name+' が相打ち('+A+')');killMine(m);kO()}
     else{meHit(o.atk-A,m.name+'('+A+')が '+o.name+'('+o.atk+')に返り討ち');killMine(m)}
   }else{
-    const wasSet=o.pos==='set';if(wasSet){o.pos='def';L(o.name+' が表になった')}
+    const wasSet=o.pos==='set'||!!o.dset;delete o.dset;if(o.pos==='set'){o.pos='def';L(o.name+' が表になった')}
     if(A>o.def){L(m.name+'('+A+')が守備表示の '+o.name+'(守'+o.def+')を攻撃');if(pierce)dmg(A-o.def,'貫通');kO()}
     else if(A===o.def)L(m.name+'('+A+')と守備力 '+o.def+' が同じ。何も起きない');
     else meHit(o.def-A,m.name+'('+A+')は守備力 '+o.def+' に跳ね返された');
@@ -2320,6 +2360,14 @@ function apply(s0,act){
   const T=s0.ost||[];
   if(T.length&&!act.pn&&['summon','ss','flip','spell'].includes(act.t)&&T.some(c=>c.tr==='decree')){const s=clone(s0);s.pend={k:'trap',w:'neg',act};return s}
   if(T.length&&act.t==='attack'&&!act.pa&&T.some(c=>c.w==='atk')){const s=clone(s0);s.pend={k:'trap',w:'atk',act};return s}
+  if(act.t==='dmg')return dmgRes(s0);
+  if(act.t==='attack'&&!act.pd&&s0.hand.some(c=>DSE.has(c.eff))){
+    // ダメージステップ: 攻撃宣言(と相手の伏せの判断)のあと、ダメージ計算の前に攻撃力・守備力を変える速攻魔法を使える
+    const s=clone(s0),m=s.mine[act.a];m.dat=1;let o=null;
+    if(act.tgt!=='direct'){o=s.opp[ix(act.tgt)];o.dtg=1;if(o.pos==='set'){o.pos='def';o.dset=1;s.log.push(o.name+' が表になった')}}
+    s.log.push(m.name+' が'+(o?' '+o.name+' に':'直接')+'攻撃(ダメージステップ)');
+    s.dstep={act};return s;
+  }
   const s=apply0(s0,act);
   const ids=[];s.mine.forEach((m,i)=>{if(m.sumk){ids.push({i,k:m.sumk});delete m.sumk}});
   if(ids.length&&!s.pend&&s.lp>0&&(s.ost||[]).some(c=>trapOK(c,s,{w:'sum',ids})))s.pend={k:'trap',w:'sum',ids};
@@ -2328,6 +2376,23 @@ function apply(s0,act){
 
 // 探索用に説明文を落とした軽い複製(状態のコピーと記録のキーが小さくなり、探索が速くなる)
 function lean(x){return JSON.parse(JSON.stringify(x,(k,v)=>k==='text'?undefined:v))}
+
+// ---- ダメージステップ ----
+// 使えるのは攻撃力・守備力を変える速攻魔法だけ(突進・収縮・禁じられた聖杯・リミッター解除)
+const DSE=new Set(['pump','shrink','chalice','doubleType']);
+function dstepOpts(s){
+  const t={...s,dstep:null,phase:'battle',myst:[]},r=[{t:'dmg'}];
+  legal(t).forEach(a=>{if(a.t==='spell'&&!a.fs&&DSE.has(s.hand[a.h].eff))r.push(a)});
+  return r;
+}
+function dmgRes(s0){
+  const s=clone(s0),act=s.dstep.act;s.dstep=null;
+  const a=s.mine.findIndex(m=>m.dat),j=s.opp.findIndex(o=>o.dtg);
+  s.mine.forEach(m=>delete m.dat);s.opp.forEach(o=>delete o.dtg);
+  if(a<0){s.opp.forEach(o=>delete o.dset);s.log.push('攻撃したモンスターがいなくなった');return s}
+  if(act.tgt!=='direct'&&j<0){s.mine[a].att++;s.mine.forEach(x=>{if(x!==s.mine[a])x.pend=false});s.log.push('攻撃対象がいなくなったので、攻撃は終わった');return s}
+  return apply(s,{...act,a,tgt:act.tgt==='direct'?'direct':'o'+j,pa:1,pd:1});
+}
 
 const C={
 BEWD:{name:'青眼の白龍',atk:3000,def:2500,type:'ドラゴン',text:'通常モンスター。レベル8。'},
@@ -2453,7 +2518,7 @@ exactLP(p){
 },
 actKey(s,a){const n=(id)=>id==null?'':id==='direct'?'直接':id[0]==='m'?s.mine[+id.slice(1)].name:id[0]==='o'?s.opp[+id.slice(1)].name:id[0]==='g'?s.grave[+id.slice(1)].name:id[0]==='t'?s.ost[+id.slice(1)].name:'';
   if(a.t==='attack')return s.mine[a.a].name+'>'+n(a.tgt);
-  if(a.t==='phase'||a.t==='phase2'||a.t==='oflip'||a.t==='trap')return '';
+  if(a.t==='phase'||a.t==='phase2'||a.t==='oflip'||a.t==='trap'||a.t==='dmg')return '';
   if(a.t==='pos')return s.mine[a.a].name+'#pos';
   if(a.t==='flip')return s.mine[a.a].name+'#flip>'+n(a.tgt)+n(a.tgt2)+(a.tgt&&a.tgt[0]==='s'?s.sg[+a.tgt.slice(1)].name:'');
   if(a.t==='eff')return s.mine[a.a].name+'#'+a.kind+n(a.rel)+'>'+n(a.tgt);
@@ -2496,7 +2561,7 @@ fromBank(b,lvl,mode){try{
 }catch(e){return null}},
 };
 // 作り置き(bank.py が書き換える。キーは問題の列: 3/4/5=通常、s3/s4/s5=伏せあり)
-GEN.BANK={"s3":[[31000060,2950,2,0.00442],[31000090,3100,6,0.00386],[31000094,2250,2,0.00453],[31000214,7000,7,0.01409],[31000273,3200,2,0.0042],[31000362,1500,4,0.02224],[31000465,2800,2,0.00068],[31000487,5700,2,0.01863],[31000521,4000,10,0.02458],[31000526,1500,6,0.01486],[31000604,2100,7,0.01149],[31000715,3300,3,0.00567],[31000722,2600,2,0.00095],[31000736,2050,1,0.00436],[31000783,3100,1,0.01493],[31000850,4300,3,0.01567],[31000858,2500,2,0.00469],[31000862,3600,2,0.00049],[31000956,1500,3,0.00609],[31000963,2100,3,0.01648],[31000986,3300,2,0.01641],[31001025,4200,1,0.01935],[31001053,4100,2,0.01064],[31001081,2500,4,0.0044],[31001100,2400,4,0.00133],[31001261,3100,1,0.01],[31001305,2100,3,0.01274],[31001352,5950,4,0.00035],[31001380,1750,1,0.00404],[31001438,6300,3,0.00411],[31001466,2200,6,0.01297],[31001541,2100,3,0.01863],[31001587,3000,8,0.0007],[31001606,5100,2,0.00776],[31001615,1650,3,0.02012],[31001621,3400,2,0.02841],[31001622,6300,1,0.017]],"s5":[[51001332,5650,3,0.00111],[51001748,6600,2,0.00035],[51002260,4000,3,0.00144],[51003260,4000,1,0.00013],[51003267,4000,3,0.00258],[51003652,3500,2,0.00051],[51004322,3000,2,0.00186],[51005582,7500,2,0.00089],[51005983,3000,3,0.00294],[51006240,7300,1,0.0003],[52000028,6225,2,0.00044],[52000214,3400,1,0.00218],[52000268,6100,3,0.00155],[52000419,4300,1,0.00199],[52000860,5650,2,0.00278],[52001150,6300,1,0.00133],[52001684,3650,1,0.00072],[52001749,3700,1,0.00133],[52002160,7400,1,0.00115],[52002394,11200,1,0.00224],[52004751,3700,1,0.00107]],"s4":[[41000280,2600,1,0.00574],[41000366,3400,3,0.0019],[41000431,5750,1,0.00126],[41000615,2900,1,0.00051],[41000855,3450,2,0.00137],[41001534,2500,3,0.00111],[41001717,6600,2,0.00135],[41001930,3400,4,0.00932],[41001988,2700,3,0.00118],[41002077,4100,4,0.00277],[41002271,6600,2,0.00214],[41002428,3800,2,0.00634],[41002641,4650,1,0.00192],[41002811,3150,2,0.00666],[41002881,4600,2,0.00641],[41003054,2800,2,0.00718],[41003500,3100,2,0.00172],[41003636,3500,1,0.00224],[41003942,3000,1,0.0004],[41004368,3800,1,0.00568],[41004486,4600,1,0.00959],[41004760,2500,3,0.00151],[41004956,14650,3,0.00468],[41004996,2900,3,0.00806],[41005064,5550,2,0.00644],[41005631,3800,3,0.00077],[41005688,5300,4,0.00243],[41005899,3050,4,0.00137]],"5":[[50000074,5600,2,0.00106],[50000214,6400,2,0.00132],[50000451,5500,1,0.00064],[50000510,13300,2,0.00102],[50000708,13000,2,0.00094],[50000719,6000,2,0.00103],[50000860,6350,1,0.00134],[50000870,5800,2,0.00068],[50001143,13700,2,0.00046],[50001152,14900,1,0.00145],[50001237,6900,2,0.0009],[50001417,5600,2,0.00071],[50001425,14200,1,0.00037],[50001659,6000,2,0.00086],[50001841,6800,2,0.00196],[50002302,5950,1,0.00068],[50002484,12000,1,0.00183],[50002551,8450,1,0.00187],[50003129,12700,1,0.00095],[50003137,9600,1,0.00129],[50003216,19300,1,0.00059],[50003480,15000,2,0.00169],[50003514,5200,2,0.00038],[50003678,5300,2,0.0016],[50003743,16100,1,0.00058],[50003908,5200,1,0.00181],[50003918,8100,2,0.00197],[50003982,5350,2,0.001],[50004141,5650,1,0.00125],[50004186,7500,1,0.00198],[50004387,6600,2,0.00137],[50004667,6750,1,0.0004],[50004740,6300,1,0.00136],[50004782,10600,2,0.00113],[50004792,5750,1,0.00025],[50004867,6250,1,0.00173],[50004901,7200,1,0.00175],[50004944,14900,1,0.00033],[50005277,6400,2,0.00039],[50005282,5300,2,0.00044],[50005332,7300,2,0.00136],[50005421,7900,2,0.00143],[50005534,9200,1,0.00099],[50005646,6900,2,0.00041],[50005814,8300,1,0.0017],[50005850,6400,1,2e-05],[50005984,6500,1,0.00125],[50006129,7000,1,0.00107],[50006174,6800,1,0.00168],[50006271,6600,1,0.00057]]};
+GEN.BANK={"s3":[[31000060,2950,2,0.00442],[31000090,3100,6,0.00386],[31000094,2250,2,0.00453],[31000214,7000,7,0.01409],[31000273,3200,2,0.0042],[31000362,1500,4,0.02224],[31000465,2800,2,0.00068],[31000487,5700,2,0.01863],[31000521,4000,10,0.02458],[31000526,1500,6,0.01486],[31000604,2100,7,0.01149],[31000715,3300,3,0.00567],[31000722,2600,2,0.00095],[31000736,2050,1,0.00436],[31000783,3100,1,0.01493],[31000850,4300,3,0.01567],[31000858,2500,2,0.00469],[31000862,3600,2,0.00049],[31000963,2100,3,0.01648],[31000986,3300,2,0.01641],[31001025,4200,1,0.01935],[31001053,4100,2,0.01064],[31001081,2500,4,0.0044],[31001100,2400,4,0.00133],[31001261,3100,1,0.01],[31001305,2100,3,0.01274],[31001380,1750,1,0.00404],[31001438,6300,3,0.00411],[31001466,2200,6,0.01297],[31001541,2100,3,0.01863],[31001606,5100,2,0.00776],[31001621,3400,2,0.02841],[31001622,6300,1,0.017]],"s5":[[51001332,5650,3,0.00111],[51001748,6600,2,0.00035],[51002260,4000,3,0.00144],[51003260,4000,1,0.00013],[51003267,4000,3,0.00258],[51003652,3500,2,0.00051],[51004322,3000,2,0.00186],[51005582,7500,2,0.00089],[51006240,7300,1,0.0003],[52000028,6225,2,0.00044],[52000214,3400,1,0.00218],[52000419,4300,1,0.00199],[52000860,5650,2,0.00278],[52001150,6300,1,0.00133],[52001684,3650,1,0.00072],[52001749,3700,1,0.00133],[52002160,7400,1,0.00115],[52002394,11200,1,0.00224],[52004751,3700,1,0.00107]],"s4":[[41000280,2600,1,0.00574],[41000366,3400,3,0.0019],[41000615,2900,1,0.00051],[41000855,3450,2,0.00137],[41001534,2500,3,0.00111],[41001717,6600,2,0.00135],[41001930,3400,4,0.00932],[41001988,2700,3,0.00118],[41002077,4100,4,0.00277],[41002271,6600,2,0.00214],[41002428,3800,2,0.00634],[41002641,4650,1,0.00192],[41002811,3150,2,0.00666],[41002881,4600,2,0.00641],[41003054,2800,2,0.00718],[41003500,3100,2,0.00172],[41003636,3500,1,0.00224],[41003942,3000,1,0.0004],[41004368,3800,1,0.00568],[41004486,4600,1,0.00959],[41004956,14650,3,0.00468],[41004996,2900,3,0.00806],[41005064,5550,2,0.00644],[41005688,5300,4,0.00243],[41005899,3050,4,0.00137]],"5":[[50000074,5600,2,0.00106],[50000214,6400,2,0.00132],[50000451,5500,1,0.00064],[50000510,13300,2,0.00102],[50000708,13000,2,0.00094],[50000719,6000,2,0.00103],[50000860,6350,1,0.00134],[50000870,5800,2,0.00068],[50001143,13700,2,0.00046],[50001152,14900,1,0.00145],[50001417,5600,2,0.00071],[50001425,14200,1,0.00037],[50001659,6000,2,0.00086],[50001841,6800,2,0.00196],[50002302,5950,1,0.00068],[50002484,12000,1,0.00183],[50002551,8450,1,0.00187],[50003129,12700,1,0.00095],[50003137,9600,1,0.00129],[50003216,19300,1,0.00059],[50003480,15000,2,0.00169],[50003514,5200,2,0.00038],[50003678,5300,2,0.0016],[50003908,5200,1,0.00181],[50003918,8100,2,0.00197],[50003982,5350,2,0.001],[50004141,5650,1,0.00125],[50004186,7500,1,0.00198],[50004387,6600,2,0.00137],[50004667,6750,1,0.0004],[50004740,6300,1,0.00136],[50004782,10600,2,0.00113],[50004867,6250,1,0.00173],[50004901,7200,1,0.00175],[50004944,14900,1,0.00033],[50005277,6400,2,0.00039],[50005282,5300,2,0.00044],[50005332,7300,2,0.00136],[50005534,9200,1,0.00099],[50005646,6900,2,0.00041],[50005814,8300,1,0.0017],[50005850,6400,1,2e-05],[50005984,6500,1,0.00125],[50006129,7000,1,0.00107],[50006174,6800,1,0.00168],[50006271,6600,1,0.00057]]};
 
 
 onmessage=e=>{const{lvl,seed,mode,bank}=e.data;for(const b of bank||[]){const r=GEN.fromBank(b,lvl,mode);if(r){postMessage({done:r,seed:b[0],lvl,mode,job:seed});return}}let n=0;for(;;){const s=seed+n++;const p=GEN.candidate(GEN.rng(s),mode);if(!p)continue;postMessage({prog:n});const r=GEN.evaluate(p,lvl,mode);if(r){postMessage({done:r,seed:s,lvl,mode,job:seed});return}}};
