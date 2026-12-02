@@ -245,6 +245,8 @@ header.top .logo-tag{font-size:6.5px;letter-spacing:.3em}
 .card.mon.set{background:repeating-linear-gradient(135deg,#474f80 0 6px,#3a416c 6px 12px)}
 .card.mon.set:not(.pick){border-color:#aab4e8}
 .card .nm{font-weight:800;font-size:clamp(11px,1.6vw,14px);word-break:keep-all;overflow-wrap:anywhere;text-shadow:0 1px 0 #0006}
+.card .nm .w{display:inline-block;white-space:nowrap}
+.card .nm.brk .w{display:inline;white-space:normal}
 .card .art{flex:1;border-radius:6px;background:#00000038;display:grid;place-items:center;font:700 clamp(10px,1.5vw,12px)/1.25 "M PLUS Rounded 1c",sans-serif;color:#fff;text-align:center;padding:2px}
 .card .st{font:800 clamp(12px,1.9vw,16px)/1 "M PLUS Rounded 1c",sans-serif;display:flex;justify-content:space-between;gap:2px 4px;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
 .card .st small{font-size:.75em;color:#ffe9a8}
@@ -755,7 +757,10 @@ window.TT = (() => {
 /* 画像の称号 */
 .tt-b.tt-img{display:block;padding:0;border:0;background:none;box-shadow:none;overflow:visible;border-radius:0}
 .tt-b.tt-img::before{display:none}
-.tt-b.tt-img img{display:block;width:100%;height:auto;aspect-ratio:2/1;object-fit:contain}
+.tt-b.tt-img .tt-pic{position:relative;display:block;container-type:inline-size}
+.tt-b.tt-img img{display:block;width:100%;height:auto}
+.tt-plate{position:absolute;display:flex;align-items:center;justify-content:center;gap:.2em;font:700 3.4cqw/1 'Chakra Petch','Space Grotesk',monospace;letter-spacing:.08em;color:#3b4054;text-shadow:0 1px 0 rgba(255,255,255,.7)}
+.tt-plate small{font-size:.7em;color:#5d6480}
 .tt-b.tt-img .tt-meta{display:flex;justify-content:space-between;gap:8px;font-size:11px;font-weight:700;color:var(--mut,#9aa1b9);padding:2px 4px 0}
 .tt-b.tt-img .tt-on{position:absolute;left:6px;top:6px}
 .tt-b.tt-img.lock img{filter:brightness(0);opacity:.55}
@@ -768,13 +773,22 @@ window.TT = (() => {
 
   // 称号画像(殴り算と同じ、背景透過の横長エンブレム。幅960のwebp)。画像がある称号だけここに入れる。無い称号はCSSのバナーで出す
   // 置き場所: 公開版は index.html と同じ階層の titles/、claude.ai版は Artifact の files に titles/<id>.webp として一緒に公開
-  const IMG = new Set(['t03', 't05', 't10']);
+  // id: [幅, 高さ, 銘板(シリアルNo.を重ねる位置。画像に対する% 左・上・幅・高さ)]
+  const IMG = {
+    t03: [960, 470], t05: [960, 507], t10: [960, 506],
+    t300: [960, 568], t500: [960, 584], t1000: [960, 611, [10.4, 78.4, 23.5, 7.2]],
+  };
   const imgSrc = id => (window.__TT_IMG_BASE || 'titles/') + id + '.webp';
   const meta = t => `★8連続${t.n} ・ ${t.rar}${st.got[t.id] ? ' ・ ' + st.got[t.id] : ''}`;
   const imgBanner = (t, { lock, on, tag }) => lock
-    ? `<div class="tt-b tt-img lock"><img src="${imgSrc(t.id)}" alt="" loading="lazy" decoding="async"><span class="tt-lockmsg">？？？<small>★8を${t.n}問続けてクリアで解放</small></span></div>`
-    : `<${tag} class="tt-b tt-img ${t.cls}" data-tt="${t.id}"><img src="${imgSrc(t.id)}" alt="${esc(t.name)}" decoding="async"><span class="tt-meta"><span>${meta(t)}</span>${/sn/.test(t.cls) ? `<span class="tt-sn">No.${serial()} / 1000</span>` : ''}</span>${on ? '<span class="tt-on">表示中</span>' : ''}</${tag}>`;
-  const banner = (t, o = {}) => IMG.has(t.id) ? imgBanner(t, Object.assign({ lock: false, on: false, tag: 'button' }, o)) : cssBanner(t, o);
+    ? `<div class="tt-b tt-img lock">${pic(t, true)}<span class="tt-lockmsg">？？？<small>★8を${t.n}問続けてクリアで解放</small></span></div>`
+    : `<${tag} class="tt-b tt-img ${t.cls}" data-tt="${t.id}">${pic(t, false)}<span class="tt-meta"><span>${meta(t)}</span></span>${on ? '<span class="tt-on">表示中</span>' : ''}</${tag}>`;
+  function pic(t, lock) {
+    const [w, h, pl] = IMG[t.id];
+    const plate = pl && !lock ? `<span class="tt-plate" style="left:${pl[0]}%;top:${pl[1]}%;width:${pl[2]}%;height:${pl[3]}%">No.${serial()}<small>/1000</small></span>` : '';
+    return `<span class="tt-pic"><img src="${imgSrc(t.id)}" width="${w}" height="${h}" alt="${lock ? '' : esc(t.name)}"${lock ? ' loading="lazy"' : ''} decoding="async">${plate}</span>`;
+  }
+  const banner = (t, o = {}) => IMG[t.id] ? imgBanner(t, Object.assign({ lock: false, on: false, tag: 'button' }, o)) : cssBanner(t, o);
   const cssBanner = (t, { lock = false, on = false, tag = 'button' } = {}) => lock
     ? `<div class="tt-b lock"><span class="tt-n">★8連続<b>${t.n}</b></span><span class="tt-t"><span class="tt-name">？？？？</span><span class="tt-r">★8を${t.n}問続けてクリアで解放</span></span></div>`
     : `<${tag} class="tt-b ${t.cls}" data-tt="${t.id}"><span class="tt-n">★8連続<b>${t.n}</b></span><span class="tt-t"><span class="tt-name">${esc(t.name)}</span><span class="tt-r">${t.rar}${st.got[t.id] ? ' ・ ' + st.got[t.id] : ''}</span>${/sn/.test(t.cls) ? `<span class="tt-sn">No.${serial()} / 1000</span>` : ''}</span>${on ? '<span class="tt-on">表示中</span>' : ''}</${tag}>`;
@@ -1346,6 +1360,7 @@ function loadPuzzle(p0){
   const{_s,_hist,_show,...p}=p0; // 難易度を切り替えて戻ったときは、解きかけの盤面から再開
   G.cur=p;G.s=_s||init(p);G.hist=_hist||[];G.sel=null;G.show=!!_show;G.waiting=false;
   if(!p.gen){const seen=store.get(SEEN,[]);if(!seen.includes(p.id))store.set(SEEN,[...seen,p.id])}
+  else{const bs=store.get(BSEEN,[]);if(!bs.includes(p.id))store.set(BSEEN,[...bs,p.id].slice(-600))}
   RKx()?.onPuzzle(p.id);render();ensureGen();
 }
 function nextPuzzle(){
@@ -1403,6 +1418,9 @@ function spellSum(c){const e=c.eff;return esc(e==='pump'?`攻撃力+${c.n}`:e===
   :e==='destroyMin'||e==='destroyMax'?`${c.stat==='def'?'守備力':'攻撃力'}${e==='destroyMin'?'最低':'最高'}を破壊`
   :{shrink:'元々の攻撃力半分',grant:'貫通を与える',ec:'表示変更/奪取',reborn:'墓地から特殊召喚',fusion:'融合召喚',chalice:'+400・効果無効',moon:'裏側守備にする',burial:'800払い蘇生',blackhole:'全モンスター破壊',crush:'守備表示を破壊',goat:'羊トークン4体',hammer:'攻撃力最高を破壊',raigeki:'相手を全破壊'}[e]||{normal:'通常魔法',quick:'速攻魔法',equip:'装備魔法'}[c.sub])}
 const TRSUM={mirror:'攻撃宣言時:攻撃表示を全破壊',armor:'攻撃宣言時:攻撃モンスター破壊',cyl:'攻撃宣言時:無効+攻撃力分ダメージ',dimp:'攻撃宣言時:攻撃モンスター除外',negatk:'攻撃宣言時:無効+バトル終了',hole:'召喚・反転:攻1000以上を破壊',pit:'召喚時:攻1500以上を除外',torrent:'召喚時:全モンスター破壊',decree:'LP半分:魔法・召喚を無効'};
+// カード名は「・」と「の」の後でだけ折り返す(ブラック・/マジシャン)。はみ出す時は fitNames が字を小さくする
+const nmHTML=n=>esc(n).split(/(?<=[・＝の])/).map(w=>`<span class="w">${w}</span>`).join('');
+function fitNames(){document.querySelectorAll('#board .card .nm').forEach(n=>{const ws=[...n.querySelectorAll('.w')];if(!ws.length)return;n.style.fontSize='';n.classList.remove('brk');let f=parseFloat(getComputedStyle(n).fontSize);const ok=()=>ws.every(w=>w.offsetWidth<=n.clientWidth+.5);while(!ok()&&f>9){f-=.5;n.style.fontSize=f+'px'}if(!ok())n.classList.add('brk')})}
 function cardHTML(m,id,side){
   const isM=!m.kind||m.kind==='monster';
   const cls=['card',isM?'mon':'spl'];
@@ -1428,7 +1446,7 @@ function cardHTML(m,id,side){
     art=m.kind==='trap'?esc(TRSUM[m.tr]||''):m.eff==='mst'?'魔法・罠1枚を破壊':m.eff==='hfd'?'相手の魔法・罠を全破壊':spellSum(m);if(m.kind==='trap')cls.push('trp');
     st=`<span class="sub">${m.kind==='trap'?(m.sub==='counter'?'カウンター罠':'通常罠'):{normal:'通常魔法',quick:'速攻魔法',equip:'装備魔法'}[m.sub]||''}</span>`;
   }
-  return `<button class="${cls.join(' ')}" data-id="${id}" aria-label="${esc(m.name)}${isM&&pos?(m.pos==='set'?'(裏側守備表示)':'(守備表示)'):''}"><span class="nm">${pos}${side==='grave'?`<small class="own">${m.owner==='opp'?'相手':'自分'}</small>`:''}${esc(m.name)}</span><span class="art">${art}</span><span class="st">${st}</span></button>`;
+  return `<button class="${cls.join(' ')}" data-id="${id}" aria-label="${esc(m.name)}${isM&&pos?(m.pos==='set'?'(裏側守備表示)':'(守備表示)'):''}"><span class="nm">${pos}${side==='grave'?`<small class="own">${m.owner==='opp'?'相手':'自分'}</small>`:''}${nmHTML(m.name)}</span><span class="art">${art}</span><span class="st">${st}</span></button>`;
 }
 
 // 相手LPが減った時の演出: 数字が転がるように減る、削れた分のバーが遅れて消える、ダメージ数字が飛ぶ、パネルが揺れる
@@ -1675,7 +1693,7 @@ function render(){
     ${gyCol(P)}
    </div>${gyOpen(P)}`})()}
    ${s.lp<=0?`<div class="win"><div><h2>LP 0</h2><p>削り切った! ${G.hist.length}手でクリア</p>${RKx()?`<p>${RKx().badgeHTML()}</p>`:''}<button class="btn" id="next">次の問題へ</button></div></div>`:''}`;
-  fitDef();animLP();markDrag();tutKick();
+  fitNames();fitDef();animLP();markDrag();tutKick();
   renderPrompt();
   const dealt=s.start-s.lp,L=legal(s);
   // 下には、行き詰まった時の案内と、直前の手で起きたことだけを出す(残りのLPは上の数字で分かる)
@@ -1709,15 +1727,25 @@ function worker(){
   return WK;
 }
 function stopGen(){G.job=null;if(WK){WK.terminate();WK=null}}
+// 作り置き(GEN.BANK)のうち、まだ出していない問題を候補にする。あれば待ち時間なしで出せる
+const BSEEN='nk_bank_seen';
+function bankFor(lvl,mode){
+  const k=(mode==='set'?'s':'')+lvl,sf=mode==='set'?'s':'',seen=new Set(store.get(BSEEN,[]));
+  Object.values(G.queues).flat().forEach(q=>q&&q.id&&seen.add(q.id));if(G.cur)seen.add(G.cur.id);
+  const B=((GEN.BANK||{})[k]||[]).filter(b=>!seen.has(`g${b[0]}-${lvl}${sf}`));
+  for(let i=B.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[B[i],B[j]]=[B[j],B[i]]}
+  return B.slice(0,4);
+}
 function ensureGen(){
   if(G.job||Q().filter(q=>q.gen).length>=2)return;
-  const lvl=G.lvl,mode=G.mode,job={n:0,lvl,mode,qk:QK(lvl),seed:Math.floor(Math.random()*1e9)};
+  const lvl=G.lvl,mode=G.mode,job={n:0,lvl,mode,qk:QK(lvl),seed:Math.floor(Math.random()*1e9)},bank=bankFor(lvl,mode);
   const w=worker();
-  if(w){G.job=job;w.postMessage({lvl,mode,seed:job.seed});return}
+  if(w){G.job=job;w.postMessage({lvl,mode,seed:job.seed,bank});return}
   if(!G.waiting)return; // Worker なし: 画面が固まらないよう、待っている間だけ生成する
   G.job=job;
   const step=()=>{
     if(G.job!==job)return;
+    if(bank.length){const b=bank.shift(),e=GEN.fromBank(b,lvl,mode);if(e)return onGenerated(e,b[0],lvl);return setTimeout(step,0)}
     const seed=job.seed+job.n++;const p=GEN.candidate(GEN.rng(seed),mode);
     if(p){const e=GEN.evaluate(p,lvl,mode);if(e)return onGenerated(e,seed,lvl)}
     genProgress(job.n);setTimeout(step,0);
@@ -2270,7 +2298,7 @@ ev(p,lvl,mode){
 },
 };
 
-onmessage=e=>{const{lvl,seed,mode}=e.data;let n=0;for(;;){const s=seed+n++;const p=GEN.candidate(GEN.rng(s),mode);if(!p)continue;postMessage({prog:n});const r=GEN.evaluate(p,lvl,mode);if(r){postMessage({done:r,seed:s,lvl,mode,job:seed});return}}};
+onmessage=e=>{const{lvl,seed,mode,bank}=e.data;for(const b of bank||[]){const r=GEN.fromBank(b,lvl,mode);if(r){postMessage({done:r,seed:b[0],lvl,mode,job:seed});return}}let n=0;for(;;){const s=seed+n++;const p=GEN.candidate(GEN.rng(s),mode);if(!p)continue;postMessage({prog:n});const r=GEN.evaluate(p,lvl,mode);if(r){postMessage({done:r,seed:s,lvl,mode,job:seed});return}}};
 </script>
 
 </body></html>
