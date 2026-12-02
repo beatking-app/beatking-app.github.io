@@ -148,6 +148,18 @@ header.top .logo-tag{font-size:6.5px;letter-spacing:.3em}
 .mylp{font-weight:700}
 .mylp b{font:800 18px "M PLUS Rounded 1c",sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
 .gzone{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+/* 手札の右に墓地(自分・相手・魔法)とエクストラデッキを重ねて置く。下のカードは名前の部分だけ見える */
+.handrow{display:flex;gap:8px;align-items:stretch}
+.handrow .hcol{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.handrow .hcol .zone.hz{flex:1}
+.handrow .gcol{flex:none;width:clamp(62px,14vw,76px);display:flex;flex-direction:column;gap:6px}
+.handrow .gcol .zl{justify-content:center}
+.handrow.side .zone.hz{flex-wrap:nowrap;gap:5px}
+.handrow.side .zone.hz .card{flex:0 1 auto;min-width:50px}
+.gpile{display:flex;flex-direction:column;align-items:center;padding:6px 0;border-radius:12px;background:#ffffff05}
+.gpile .card.gv{width:calc(100% - 8px)}
+.gpile .card.gv:not(:last-child){margin-bottom:-42px}
+.gpile .card.gv.tgt,.gpile .card.gv:hover{z-index:1}
 .card.gv{width:clamp(56px,12vw,76px);filter:saturate(.45);font-size:12px}
 .card.gv .art{display:none}
 .card.gv .st{font-size:11px;flex-direction:column;gap:2px}
@@ -206,6 +218,10 @@ header.top .logo-tag{font-size:6.5px;letter-spacing:.3em}
 .card{width:clamp(64px,17vw,108px);aspect-ratio:5/7;border-radius:10px;padding:5px;display:flex;flex-direction:column;gap:3px;cursor:pointer;position:relative;border:2px solid #ffffff1f;transition:transform .15s,box-shadow .15s;font-size:13px;line-height:1.2;text-align:left;color:#fff;font-family:inherit;box-shadow:0 2px 6px #0006}
 .card.mon{background:linear-gradient(160deg,#d08a35,#7f4c16)}
 .card.spl{background:linear-gradient(160deg,#21a08f,#0f4f47)}
+.card.spl.trp{background:linear-gradient(160deg,#c04a8c,#5c1a45)}
+.card.spl.trp .sub{color:#ffd0ea}
+.zone.stz{min-height:auto}
+.trapban{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);z-index:60;pointer-events:none;padding:12px 22px;border-radius:14px;background:linear-gradient(160deg,#c04a8c,#5c1a45);border:2px solid #ffd0ea;color:#fff;font-weight:800;font-size:clamp(16px,4.5vw,22px);white-space:nowrap;box-shadow:0 10px 30px #0009}
 .card.mon.nrm{background:linear-gradient(160deg,#d9b650,#7a5f18)}
 .card.mon.ex{background:linear-gradient(160deg,#8d5bb5,#4f2d6e)}
 .card .nm{font-weight:800;font-size:clamp(11px,1.6vw,14px);word-break:keep-all;overflow-wrap:anywhere;text-shadow:0 1px 0 #0006}
@@ -336,7 +352,8 @@ ol.log li.dm{color:var(--ink)}
 <div class="modal" id="rulesDlg" hidden><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="rulesH">
   <div class="dhd"><h2 id="rulesH">ルール(簡略版)</h2><button class="x" id="rulesX" aria-label="閉じる">×</button></div>
   <ul>
-    <li>カードの効果は問題に関わる部分だけを要約。自分のターン、メインフェイズ1から。自分のLPも0にしてはいけない。相手は何もしてこない(伏せカード・手札誘発なし)。</li>
+    <li>カードの効果は問題に関わる部分だけを要約。自分のターン、メインフェイズ1から。自分のLPも0にしてはいけない。通常モードでは相手は何もしてこない(伏せカード・手札誘発なし)。</li>
+    <li>伏せありモード: 相手の伏せカードは中身を公開している。相手はあなたに一番不利なタイミング・対象で発動する(発動しないこともある)。どう返されてもLPを0にできる手順が正解。ランキング・称号は通常モードのみ。</li>
     <li>通常召喚はターンに1回。リリースが必要なモンスターは自分の場から1体リリース。</li>
     <li>通常魔法・装備魔法はメインフェイズのみ。速攻魔法はバトルフェイズ中も使える。</li>
     <li>バトルフェイズの後にメインフェイズ2がある(エンドフェイズは省略)。</li>
@@ -710,9 +727,30 @@ window.TT = (() => {
 .tt-mini{display:inline-block;font-size:10px;font-weight:800;line-height:1;padding:3px 6px;border-radius:999px;border:1px solid var(--line,#33394f);color:var(--mut,#9aa1b9);vertical-align:middle;margin-left:6px;white-space:nowrap}
 .tt-mini.r{color:#d9dde8}.tt-mini.sr{border-color:#c9a23a;color:#fff}.tt-mini.ur{border-color:var(--gold,#ffc94d);color:var(--gold,#ffc94d)}
 .tt-mini.se,.tt-mini.ul,.tt-mini.ho{border-color:#e7c8ff;color:#e7c8ff}
+/* 画像の称号 */
+.tt-b.tt-img{display:block;padding:0;border:0;background:none;box-shadow:none;overflow:visible;border-radius:0}
+.tt-b.tt-img::before{display:none}
+.tt-b.tt-img img{display:block;width:100%;height:auto;aspect-ratio:2/1;object-fit:contain}
+.tt-b.tt-img .tt-meta{display:flex;justify-content:space-between;gap:8px;font-size:11px;font-weight:700;color:var(--mut,#9aa1b9);padding:2px 4px 0}
+.tt-b.tt-img .tt-on{position:absolute;left:6px;top:6px}
+.tt-b.tt-img.lock img{filter:brightness(0);opacity:.55}
+.tt-b.tt-img .tt-lockmsg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-weight:800;font-size:22px;letter-spacing:.2em;color:#5d6480}
+.tt-b.tt-img .tt-lockmsg small{font-size:12px;letter-spacing:.02em;color:var(--mut,#9aa1b9)}
+.tt-list .tt-b.tt-img{margin-top:2px}
+.tt-get .tt-b.tt-img{padding:0}
+.tt-get .tt-b.tt-img img{filter:drop-shadow(0 6px 24px rgba(0,0,0,.5))}
 @media (prefers-reduced-motion:reduce){.tt-b .tt-name,.tt-b.ho::before,.tt-get .tt-box{animation:none}}`;
 
-  const banner = (t, { lock = false, on = false, tag = 'button' } = {}) => lock
+  // 称号画像(殴り算と同じ、背景透過の横長エンブレム。幅960のwebp)。画像がある称号だけここに入れる。無い称号はCSSのバナーで出す
+  // 置き場所: 公開版は index.html と同じ階層の titles/、claude.ai版は Artifact の files に titles/<id>.webp として一緒に公開
+  const IMG = new Set(['t03', 't05', 't10']);
+  const imgSrc = id => (window.__TT_IMG_BASE || 'titles/') + id + '.webp';
+  const meta = t => `★8連続${t.n} ・ ${t.rar}${st.got[t.id] ? ' ・ ' + st.got[t.id] : ''}`;
+  const imgBanner = (t, { lock, on, tag }) => lock
+    ? `<div class="tt-b tt-img lock"><img src="${imgSrc(t.id)}" alt="" loading="lazy" decoding="async"><span class="tt-lockmsg">？？？<small>★8を${t.n}問続けてクリアで解放</small></span></div>`
+    : `<${tag} class="tt-b tt-img ${t.cls}" data-tt="${t.id}"><img src="${imgSrc(t.id)}" alt="${esc(t.name)}" decoding="async"><span class="tt-meta"><span>${meta(t)}</span>${/sn/.test(t.cls) ? `<span class="tt-sn">No.${serial()} / 1000</span>` : ''}</span>${on ? '<span class="tt-on">表示中</span>' : ''}</${tag}>`;
+  const banner = (t, o = {}) => IMG.has(t.id) ? imgBanner(t, Object.assign({ lock: false, on: false, tag: 'button' }, o)) : cssBanner(t, o);
+  const cssBanner = (t, { lock = false, on = false, tag = 'button' } = {}) => lock
     ? `<div class="tt-b lock"><span class="tt-n">★8連続<b>${t.n}</b></span><span class="tt-t"><span class="tt-name">？？？？</span><span class="tt-r">★8を${t.n}問続けてクリアで解放</span></span></div>`
     : `<${tag} class="tt-b ${t.cls}" data-tt="${t.id}"><span class="tt-n">★8連続<b>${t.n}</b></span><span class="tt-t"><span class="tt-name">${esc(t.name)}</span><span class="tt-r">${t.rar}${st.got[t.id] ? ' ・ ' + st.got[t.id] : ''}</span>${/sn/.test(t.cls) ? `<span class="tt-sn">No.${serial()} / 1000</span>` : ''}</span>${on ? '<span class="tt-on">表示中</span>' : ''}</${tag}>`;
 
@@ -745,10 +783,10 @@ window.TT = (() => {
   function paint() {
     const b = document.getElementById('ttCur'), c = cur();
     if (b) { b.classList.toggle('none', !c); b.innerHTML = `🎖 <span class="tt-cur-n">${c ? esc(c.name) : '称号なし'}</span>`; }
-    const l = document.getElementById('ttList');
-    if (l) l.innerHTML = TITLES.map(t => banner(t, { lock: !st.got[t.id], on: c && c.id === t.id })).join('');
+    const l = document.getElementById('ttList'), m = document.getElementById('ttModal');
+    if (l && m && m.classList.contains('show')) l.innerHTML = TITLES.map(t => banner(t, { lock: !st.got[t.id], on: c && c.id === t.id })).join('');
   }
-  function open() { mount(); paint(); document.getElementById('ttModal').classList.add('show'); }
+  function open() { mount(); document.getElementById('ttModal').classList.add('show'); paint(); }
   function close() { const m = document.getElementById('ttModal'); if (m) m.classList.remove('show'); }
 
   // 獲得ポップアップ(同時に複数取ったら順に出す)
@@ -807,7 +845,7 @@ function atkOf(m,s){
   for(const e of m.eq){if(e==='axe')a+=1000;if(e==='unite')a+=800*faceUp(s);if(e==='mage')a+=500*s.mine.reduce((n,x)=>n+x.eq.length,0)}
   return Math.max(0,a);
 }
-function init(p){return{lp:p.lp,start:p.lp,my:p.my||8000,phase:'main',summoned:false,anySum:false,noSum:false,mine:p.mine.map(m=>mon(m,'me')),opp:p.opp.map(o=>({...o,owner:'opp',base:o.atk,traits:[...(o.traits||[])]})),hand:p.hand.map(c=>({...c})),grave:(p.grave||[]).map(g=>({owner:'me',...g})),sg:(p.sgrave||[]).map(c=>({...c})),extra:(p.extra||[]).map(x=>({...x})),log:[]}}
+function init(p){return{lp:p.lp,start:p.lp,my:p.my||8000,phase:'main',summoned:false,anySum:false,noSum:false,mine:p.mine.map(m=>mon(m,'me')),opp:p.opp.map(o=>({...o,owner:'opp',base:o.atk,traits:[...(o.traits||[])]})),hand:p.hand.map(c=>({...c})),grave:(p.grave||[]).map(g=>({owner:'me',...g})),sg:(p.sgrave||[]).map(c=>({...c})),ost:(p.ost||[]).map(c=>({...c})),extra:(p.extra||[]).map(x=>({...x})),log:[]}}
 function combos(arr,k){if(!k)return[[]];const r=[];arr.forEach((x,i)=>combos(arr.slice(i+1),k-1).forEach(c=>r.push([x,...c])));return r}
 function fusionOpts(s,h){
   const r=[];const c=s.hand[h];
@@ -841,7 +879,7 @@ function flipOpts(s,a){
 }
 function legal(s){
   const r=[];if(s.lp<=0||s.my<=0)return r;
-  if(s.pend)return oppFlipOpts(s);
+  if(s.pend)return s.pend.k==='trap'?trapOpts(s):oppFlipOpts(s);
   const main=isMain(s),canSum=!s.noSum&&s.mine.length<5;
   if(s.phase==='main')r.push({t:'phase'});
   s.hand.forEach((c,h)=>{
@@ -869,6 +907,8 @@ function legal(s){
     else if(e==='raigeki'){if(s.opp.length)r.push({t:'spell',h})}
     else if(e==='blackhole'){if(s.opp.length||s.mine.length)r.push({t:'spell',h})}
     else if(e==='burn')r.push({t:'spell',h});
+    else if(e==='mst')(s.ost||[]).forEach((_,j)=>r.push({t:'spell',h,tgt:'t'+j}));
+    else if(e==='hfd'){if((s.ost||[]).length)r.push({t:'spell',h})}
     else if(e==='goat'){if(!s.anySum&&s.mine.length<=1)r.push({t:'spell',h})}
     else if(e==='fusion'){if(canSum)r.push(...fusionOpts(s,h))}
   });
@@ -896,7 +936,7 @@ function legal(s){
   return r;
 }
 const ix=v=>+v.slice(1);
-function apply(s0,act){
+function apply0(s0,act){
   const s=clone(s0),L=x=>s.log.push(x);
   const toGrave=m=>{if(has(m,'token'))return;s.grave.push({name:m.name,atk:m.base??m.atk,def:m.def,type:m.type,traits:(m.traits||[]).filter(t=>!(m.gp&&t==='pierce')),text:m.text,owner:m.owner||'me'})};
   const leave=m=>{(m.eqc||[]).forEach(c=>s.sg.push(c));m.eqc=[]};
@@ -905,7 +945,7 @@ function apply(s0,act){
   const banish=o=>{const A=s.opp.includes(o)?s.opp:s.mine;A.splice(A.indexOf(o),1);leave(o)};
   const bounce=o=>{const A=s.opp.includes(o)?s.opp:s.mine;A.splice(A.indexOf(o),1);leave(o);if(A===s.mine&&!has(o,'token')&&o.owner==='me')s.hand.push({kind:'monster',name:o.name,atk:o.base??o.atk,def:o.def,type:o.type,traits:(o.traits||[]).filter(t=>!(o.gp&&t==='pierce')),text:o.text,flip:o.flip,tribute:o.tribute})};
   const dmg=(n,why)=>{if(n<=0)return;s.lp=Math.max(0,s.lp-n);L(why+' → '+n+' ダメージ(相手LP '+s.lp+')')};
-  const sum=m=>{s.anySum=true;m.justSum=1;s.mine.push(m)};
+  const sum=m=>{s.anySum=true;m.justSum=1;m.sumk='s';s.mine.push(m)};
   const sT=id=>id&&id!=='none'?(id[0]==='m'?s.mine[ix(id)]:id[0]==='o'?s.opp[ix(id)]:null):null;
   if(act.t==='phase'){s.phase='battle';L('バトルフェイズへ');return s}
   if(act.t==='phase2'){s.phase='main2';s.mine.forEach(m=>m.pend=false);L('メインフェイズ2へ');return s}
@@ -914,7 +954,7 @@ function apply(s0,act){
     if(act.t==='summon')s.summoned=true;
     if(act.rel){const r=s.mine[ix(act.rel)];killMine(r);L(r.name+' をリリース')}
     sum(mon({name:c.name,atk:c.atk,def:c.def,type:c.type,traits:c.traits,text:c.text,bonus0:c.bonus0}));
-    const nm=s.mine[s.mine.length-1];if(c.bonus0)nm.bonus+=c.bonus0;
+    const nm=s.mine[s.mine.length-1];if(c.bonus0)nm.bonus+=c.bonus0;if(act.t==='summon')nm.sumk='n';
     L(c.name+' を'+(act.t==='ss'?'特殊':act.rel?'アドバンス':'通常')+'召喚(攻撃力 '+atkOf(nm,s)+')');return s;
   }
   if(act.t==='oflip'){const p=s.pend;s.pend=null;const ts=[sT(act.tgt),sT(act.tgt2)].filter(Boolean);
@@ -924,7 +964,7 @@ function apply(s0,act){
     return s}
   if(act.t==='pos'){const m=s.mine[act.a];m.pos='atk';m.posChanged=1;L(m.name+' を攻撃表示に変更');return s}
   if(act.t==='flip'){
-    const m=s.mine[act.a];m.pos='atk';m.posChanged=1;s.anySum=true;L(m.name+' を反転召喚(攻撃力 '+atkOf(m,s)+')');
+    const m=s.mine[act.a];m.pos='atk';m.posChanged=1;s.anySum=true;m.sumk='f';L(m.name+' を反転召喚(攻撃力 '+atkOf(m,s)+')');
     const T1=sT(act.tgt),T2=sT(act.tgt2);
     if(m.flip==='penguin'){const ts=[T1,T2].filter(Boolean);ts.forEach(bounce);L(m.name+' のリバース:'+(ts.length?ts.map(t=>t.name).join('と')+' を手札に戻す':'対象を選ばない'))}
     if(m.flip==='hane'&&T1){bounce(T1);L(m.name+' のリバース:'+T1.name+' を手札に戻す')}
@@ -961,7 +1001,9 @@ function apply(s0,act){
     if(e==='crush'){killOpp(T);P(T.name+' を破壊')}
     if(e==='blackhole'){[...s.mine].forEach(killMine);[...s.opp].forEach(killOpp);P('フィールドのモンスターをすべて破壊')}
     if(e==='burn')dmg(c.n,c.name);
-    if(e==='goat'){s.noSum=true;for(let i=0;i<4;i++)s.mine.push({...mon({name:'羊トークン',atk:0,def:0,type:'獣',traits:['token'],text:'スケープ・ゴートで出たトークン。アドバンス召喚のリリースにはできない。'}),pos:'def'});P('羊トークン4体を守備表示で特殊召喚')}
+    if(e==='mst'){const x=s.ost.splice(ix(act.tgt),1)[0];P('相手の伏せカード「'+x.name+'」を破壊')}
+    if(e==='hfd'){P('相手の伏せカード「'+s.ost.map(x=>x.name).join('」「')+'」をすべて破壊');s.ost=[]}
+    if(e==='goat'){s.noSum=true;for(let i=0;i<4;i++)s.mine.push({...mon({name:'羊トークン',atk:0,def:0,type:'獣',traits:['token'],text:'スケープ・ゴートで出たトークン。アドバンス召喚のリリースにはできない。'}),pos:'def',sumk:'s'});P('羊トークン4体を守備表示で特殊召喚')}
     if(e==='fusion'){const [name,ms]=act.mode.split('|');const ids=ms.split(',');const x=s.extra.find(y=>y.name===name);
       const hi=ids.filter(i=>i[0]==='h').map(ix).sort((a,b)=>b-a),mi=ids.filter(i=>i[0]==='m').map(ix).map(i=>s.mine[i]);
       const adj=i=>i>act.h?i-1:i;hi.map(adj).sort((a,b)=>b-a).forEach(i=>{const y=s.hand.splice(i,1)[0];toGrave(y)});mi.forEach(killMine);
@@ -995,12 +1037,87 @@ function apply(s0,act){
 }
 function solve(s,memo=new Map(),cap=Infinity){
   if(memo.size>cap)throw new Error('cap');
-  const k=JSON.stringify([s.lp,s.my,s.phase,s.summoned,s.noSum,s.anySum,s.mine,s.opp,s.hand,s.grave,s.extra,s.sg,s.pend]);
+  const k=JSON.stringify([s.lp,s.my,s.phase,s.summoned,s.noSum,s.anySum,s.mine,s.opp,s.hand,s.grave,s.extra,s.sg,s.pend,s.ost]);
   if(memo.has(k))return memo.get(k);
   if(s.pend&&s.lp>0&&s.my>0){let w=null;for(const a of legal(s)){const n=apply(s,a);const r=solve(n,memo,cap);const d=(s.lp-n.lp)+r.d;if(!w||d<w.d)w={d,path:[a,...r.path]}}memo.set(k,w);return w}
   let best={d:0,path:[]};
   for(const a of legal(s)){const n=apply(s,a);if(n.my<=0)continue;const r=solve(n,memo,cap);const d=(s.lp-n.lp)+r.d;if(d>best.d)best={d,path:[a,...r.path]}}
   memo.set(k,best);return best;
+}
+
+// ---- 相手の伏せカード(正体は公開)。相手はこちらに一番不利なタイミング・対象で発動する(ソルバーは min を取る) ----
+// 発動の機会: neg=召喚・反転召喚・特殊召喚(手札から自分で行うもの)と魔法の発動の直前(神の宣告)
+//            atk=攻撃宣言時  sum=召喚・反転召喚・特殊召喚に成功した時
+const isAtkPos=m=>!m.pos||m.pos==='atk';
+function sumHit(c,s,ids){
+  const ok=k=>{const m=s.mine[k.i];if(!m)return false;const a=atkOf(m,s);
+    if(c.tr==='hole')return(k.k==='n'||k.k==='f')&&a>=1000;
+    if(c.tr==='pit')return a>=1500;
+    return c.tr==='torrent'};
+  return ids.find(ok);
+}
+function trapOK(c,s,p){
+  if(p.w==='neg')return c.tr==='decree';
+  if(p.w==='atk')return c.w==='atk';
+  if(p.w==='sum')return c.w==='sum'&&!!sumHit(c,s,p.ids);
+  return false;
+}
+function trapOpts(s){
+  const p=s.pend,r=[{t:'trap',i:-1}],seen=new Set();
+  s.ost.forEach((c,i)=>{if(seen.has(c.tr))return;seen.add(c.tr);if(trapOK(c,s,p))r.push({t:'trap',i})});
+  return r;
+}
+function trapRes(s0,act){
+  const s=clone(s0),p=s.pend;s.pend=null;
+  if(act.i<0){
+    if(p.w==='neg')return apply(s,{...p.act,pn:1});
+    if(p.w==='atk')return apply(s,{...p.act,pa:1});
+    return s;
+  }
+  const L=x=>s.log.push(x);
+  const toGrave=m=>{if(has(m,'token'))return;s.grave.push({name:m.name,atk:m.base??m.atk,def:m.def,type:m.type,traits:(m.traits||[]).filter(t=>!(m.gp&&t==='pierce')),text:m.text,owner:m.owner||'me'})};
+  const leave=m=>{(m.eqc||[]).forEach(c=>s.sg.push(c));m.eqc=[]};
+  const out=m=>{const A=s.mine.includes(m)?s.mine:s.opp;A.splice(A.indexOf(m),1);leave(m)};
+  const kill=m=>{out(m);toGrave(m)};
+  const c=s.ost.splice(act.i,1)[0];
+  L('相手が伏せカード「'+c.name+'」を発動!');
+  if(c.tr==='decree'){
+    const pay=Math.floor(s.lp/2);s.lp-=pay;L('相手は '+pay+' LPを払った(相手LP '+s.lp+')');
+    const a=p.act;
+    if(a.t==='flip'){const m=s.mine[a.a];s.anySum=true;kill(m);L(m.name+' の反転召喚を無効にされ、破壊された');return s}
+    const r=a.rel?s.mine[ix(a.rel)]:null;
+    const cd=s.hand.splice(a.h,1)[0];
+    if(a.t==='spell'){if(cd.eff==='burial')s.my-=800;s.sg.push(cd);L(cd.name+' の発動を無効にされ、破壊された');return s}
+    if(a.t==='summon')s.summoned=true;
+    if(r){kill(r);L(r.name+' をリリース')}
+    s.anySum=true;toGrave({...cd,owner:'me'});L(cd.name+' の召喚を無効にされ、破壊された');return s;
+  }
+  if(p.w==='atk'){
+    const m=s.mine[p.act.a];m.att++;s.mine.forEach(x=>x.pend=false);
+    if(c.tr==='mirror'){const D=s.mine.filter(isAtkPos);D.forEach(kill);L(D.map(x=>x.name).join('と')+' を破壊')}
+    if(c.tr==='armor'){kill(m);L(m.name+' を破壊')}
+    if(c.tr==='dimp'){out(m);L(m.name+' を除外')}
+    if(c.tr==='cyl'){const n=atkOf(m,s);s.my=Math.max(0,s.my-n);L(m.name+' の攻撃は無効 → 自分が '+n+' ダメージ(自分LP '+s.my+')')}
+    if(c.tr==='negatk'){s.phase='main2';L(m.name+' の攻撃は無効。バトルフェイズが終了した')}
+    return s;
+  }
+  if(p.w==='sum'){
+    if(c.tr==='torrent'){const D=[...s.mine,...s.opp];D.forEach(kill);L('フィールドのモンスターをすべて破壊');return s}
+    const m=s.mine[sumHit(c,s,p.ids).i];
+    if(c.tr==='hole'){kill(m);L(m.name+' を破壊')}
+    if(c.tr==='pit'){out(m);L(m.name+' を破壊して除外')}
+  }
+  return s;
+}
+function apply(s0,act){
+  if(act.t==='trap')return trapRes(s0,act);
+  const T=s0.ost||[];
+  if(T.length&&!act.pn&&['summon','ss','flip','spell'].includes(act.t)&&T.some(c=>c.tr==='decree')){const s=clone(s0);s.pend={k:'trap',w:'neg',act};return s}
+  if(T.length&&act.t==='attack'&&!act.pa&&T.some(c=>c.w==='atk')){const s=clone(s0);s.pend={k:'trap',w:'atk',act};return s}
+  const s=apply0(s0,act);
+  const ids=[];s.mine.forEach((m,i)=>{if(m.sumk){ids.push({i,k:m.sumk});delete m.sumk}});
+  if(ids.length&&!s.pend&&s.lp>0&&(s.ost||[]).some(c=>trapOK(c,s,{w:'sum',ids})))s.pend={k:'trap',w:'sum',ids};
+  return s;
 }
 
 const C={
@@ -1065,6 +1182,21 @@ HAMMER:{kind:'spell',sub:'normal',eff:'hammer',name:'ハンマーシュート',t
 RAIGEKI:{kind:'spell',sub:'normal',eff:'raigeki',name:'サンダー・ボルト',text:'相手フィールドのモンスターをすべて破壊する。'},
 });
 
+// 相手の伏せカード(伏せありモード)と、伏せを割る魔法
+Object.assign(C,{
+MIRROR:{kind:'trap',sub:'normal',tr:'mirror',w:'atk',name:'聖なるバリア −ミラーフォース−',text:'通常罠。相手モンスターの攻撃宣言時に発動できる。相手フィールドの攻撃表示モンスターをすべて破壊する。'},
+ARMOR:{kind:'trap',sub:'normal',tr:'armor',w:'atk',name:'炸裂装甲',text:'通常罠。相手モンスターの攻撃宣言時に発動できる。その攻撃モンスター1体を破壊する。'},
+CYL:{kind:'trap',sub:'normal',tr:'cyl',w:'atk',name:'魔法の筒',text:'通常罠。相手モンスターの攻撃宣言時に発動できる。その攻撃を無効にし、そのモンスターの攻撃力分のダメージを相手に与える。'},
+DIMP:{kind:'trap',sub:'normal',tr:'dimp',w:'atk',name:'次元幽閉',text:'通常罠。相手モンスターの攻撃宣言時に発動できる。その攻撃モンスター1体を除外する。'},
+NEGATK:{kind:'trap',sub:'counter',tr:'negatk',w:'atk',name:'攻撃の無力化',text:'カウンター罠。相手モンスターの攻撃宣言時に発動できる。その攻撃を無効にし、その後バトルフェイズを終了する。'},
+HOLE:{kind:'trap',sub:'normal',tr:'hole',w:'sum',name:'落とし穴',text:'通常罠。相手が攻撃力1000以上のモンスターを召喚・反転召喚した時に発動できる。そのモンスターを破壊する。'},
+PIT:{kind:'trap',sub:'normal',tr:'pit',w:'sum',name:'奈落の落とし穴',text:'通常罠。相手が攻撃力1500以上のモンスターを召喚・反転召喚・特殊召喚した時に発動できる。そのモンスターを破壊し、除外する。'},
+TORRENT:{kind:'trap',sub:'normal',tr:'torrent',w:'sum',name:'激流葬',text:'通常罠。モンスターが召喚・反転召喚・特殊召喚された時に発動できる。フィールドのモンスターをすべて破壊する(相手自身のモンスターも)。'},
+DECREE:{kind:'trap',sub:'counter',tr:'decree',w:'neg',name:'神の宣告',text:'カウンター罠。LPを半分払って発動できる。魔法の発動、モンスターの召喚・反転召喚・特殊召喚のどれか1つを無効にして破壊する。(魔法の効果で行う特殊召喚は無効にできない)'},
+MST:{kind:'spell',sub:'quick',eff:'mst',name:'サイクロン',text:'速攻魔法。フィールドの魔法・罠カード1枚を選んで破壊する。'},
+HFD:{kind:'spell',sub:'normal',eff:'hfd',name:'ハーピィの羽根帚',text:'相手フィールドの魔法・罠カードをすべて破壊する。'},
+});
+
 const P=[
 {title:'死霊とマシュマロン',lv:3,my:8000,lp:4500,lead:'戦闘では倒せない壁が2枚。地割れは1枚しかない。',
 opp:[D(C.MARSH),D(C.REAPER),A(C.BEWD)],mine:[{...C.BM},{...C.WOLF},{...C.AMAZ}],hand:[C.FISSURE,C.TOSSHIN,C.SHRINK],
@@ -1095,7 +1227,8 @@ MINE:['MCHASER','VORSE','GSOS','BM','WOLF','ELF','AMAZ','LEG','CD','CTD','BEWD',
 HANDM:['MCHASER','VORSE','MSHIELD','WOLF','ELF','AMAZ','LEG','SKULL','CD','GOBLIN','OX','CANNON','DDL'],
 SPELLS:['HINOTAMA','HAMMER','RAIGEKI','TOSSHIN','SHRINK','LIMIT','FISSURE','SMASH','MEGA','UNITE','MAGE','AXE','METEOR','EC','REBORN','FUSION','CHALICE','MOON','BURIAL','BHOLE','CRUSH','OOKAZI','GOAT'],
 GRAVE:['BM','CD','BEWD','SKULL','WOLF'],
-candidate(r){
+TRAPS:['MIRROR','ARMOR','CYL','DIMP','NEGATK','HOLE','PIT','TORRENT','DECREE'],
+candidate(r,mode){
   const pick=a=>a[Math.floor(r()*a.length)],int=(a,b)=>a+Math.floor(r()*(b-a+1));
   const opp=[];for(let i=int(1,3);i--;){const k=pick(GEN.OPP);const w=k==='MARSH'||k==='REAPER'||k==='BSG'||k==='MSHIELD'||k==='GSOS'||!!C[k].flip;const x=r();opp.push({...C[k],pos:w?(x<.45?'def':x<.85?'set':'atk'):(x<.15?'def':x<.3?'set':'atk')})}
   const mine=[];for(let i=int(0,3);i--;){const m={...C[pick(GEN.MINE)]};const x=r();if(m.flip)m.pos='set';else if(x<.15)m.pos='def';else if(x<.22)m.pos='set';mine.push(m)}
@@ -1116,7 +1249,14 @@ candidate(r){
   if(opp.length>5)return null;
   const my=pick([2000,3000,4000,5000,6000,7000,8000]);
   const sgrave=mine.some(m=>m.flip==='holy')&&r()<.7?[{...C[pick(GEN.SPELLS.filter(x=>!used.has(x)&&x!=='MEGA'&&x!=='FUSION'))]}]:[];
-  return{my,opp,mine,grave,hand,extra,sgrave};
+  const res={my,opp,mine,grave,hand,extra,sgrave};
+  if(mode==='set'){
+    // 伏せありモード: 正体の分かっている罠を1〜2枚。ときどき伏せを割る魔法を手札に
+    const ost=[];for(let i=r()<.55?1:2;i--;){const k=pick(GEN.TRAPS);if(ost.some(c=>c.tr===C[k].tr))return null;ost.push({...C[k]})}
+    res.ost=ost;
+    const x=r();if(x<.25)hand.push({...C.MST});else if(x<.33)hand.push({...C.HFD});
+  }
+  return res;
 },
 exactLP(p){
   let L=GEN.sv({...p,lp:99999}).d;
@@ -1125,32 +1265,37 @@ exactLP(p){
   while(GEN.sv({...p,lp:L+100}).d>=L+100)L+=100;
   return L;
 },
-actKey(s,a){const n=(id)=>id==null?'':id==='direct'?'直接':id[0]==='m'?s.mine[+id.slice(1)].name:id[0]==='o'?s.opp[+id.slice(1)].name:id[0]==='g'?s.grave[+id.slice(1)].name:'';
+actKey(s,a){const n=(id)=>id==null?'':id==='direct'?'直接':id[0]==='m'?s.mine[+id.slice(1)].name:id[0]==='o'?s.opp[+id.slice(1)].name:id[0]==='g'?s.grave[+id.slice(1)].name:id[0]==='t'?s.ost[+id.slice(1)].name:'';
   if(a.t==='attack')return s.mine[a.a].name+'>'+n(a.tgt);
-  if(a.t==='phase'||a.t==='phase2'||a.t==='oflip')return '';
+  if(a.t==='phase'||a.t==='phase2'||a.t==='oflip'||a.t==='trap')return '';
   if(a.t==='pos')return s.mine[a.a].name+'#pos';
   if(a.t==='flip')return s.mine[a.a].name+'#flip>'+n(a.tgt)+n(a.tgt2)+(a.tgt&&a.tgt[0]==='s'?s.sg[+a.tgt.slice(1)].name:'');
   if(a.t==='eff')return s.mine[a.a].name+'#'+a.kind+n(a.rel)+'>'+n(a.tgt);
   return s.hand[a.h].name+':'+(a.mode||'')+n(a.rel)+'>'+n(a.tgt)},
 enumerate(p,cap){
-  let win=0,tot=0;const plans=new Map();let over=false;
-  (function dfs(s,keys){if(over)return;const L=s.pend&&s.lp>0?[GEN.sv(s).path[0]]:legal(s);let any=false;
+  let win=0,tot=0;const plans=new Map();let over=false;const pc=new Map();
+  const opp=s=>{const k=JSON.stringify({...s,log:0});if(!pc.has(k))pc.set(k,GEN.sv(s).path[0]);return pc.get(k)};
+  (function dfs(s,keys){if(over)return;const L=s.pend&&s.lp>0?[opp(s)]:legal(s);let any=false;
     for(const a of L){const n=apply(s,a);if(n.my<=0)continue;any=true;dfs(n,a.t==='phase'||a.t==='phase2'?keys:[...keys,GEN.actKey(s,a)]);if(over)return}
     if(!any){if(++tot>cap){over=true;return}if(s.lp<=0){win++;const k=keys.slice().sort().join('|');if(!plans.has(k))plans.set(k,s.log)}}})(init(p),[]);
   return over?null:{win,tot,plans};
 },
-evaluate(p,lvl){try{return GEN.ev(p,lvl)}catch(e){if(e.message==='cap')return null;throw e}},
+evaluate(p,lvl,mode){try{return GEN.ev(p,lvl,mode)}catch(e){if(e.message==='cap')return null;throw e}},
 sv(p){return solve(p.phase?p:init(p),new Map(),25000)},
-ev(p,lvl){
+ev(p,lvl,mode){
   const T={3:{plans:8,ratio:.02,base:.7,minL:3000},4:{plans:4,ratio:.006,base:.6,minL:4000},5:{plans:2,ratio:.002,base:.5,minL:5000}}[lvl];
+  // 伏せありは伏せ自体が難しさになるので、筋の数・偶然解ける割合・必要LPの基準を一段ゆるめる
+  if(mode==='set')Object.assign(T,{3:{plans:10,ratio:.03,minL:2000},4:{plans:5,ratio:.01,minL:3000},5:{plans:3,ratio:.003,minL:4000}}[lvl]);
   const L=GEN.exactLP(p);if(!L||L<T.minL||L>20000)return null;
   const q={...p,lp:L};
   const base=GEN.sv({...q,hand:[]}).d;if(base>L*T.base)return null;
+  // 伏せありモード: 伏せを無視すればもっと削れる(=伏せが問題に効いている)ものだけ残す
+  let free=0;if(mode==='set'){free=GEN.sv({...q,lp:99999,ost:[],hand:q.hand.filter(c=>c.eff!=='mst'&&c.eff!=='hfd')}).d;if(free<=L)return null}
   const best=GEN.sv(q);let x=init(q);const used=new Set();best.path.forEach(a=>{if(a.h!==undefined)used.add(x.hand[a.h].name);x=apply(x,a)});
   if(used.size<2)return null;
   const e=GEN.enumerate(q,80000);if(!e)return null;
   if(e.plans.size>T.plans||e.win/e.tot>T.ratio)return null;
-  return{...q,sol:x.log,plans:e.plans.size,ratio:e.win/e.tot,unused:p.hand.filter(c=>!used.has(c.name)).map(c=>c.name)};
+  return{...q,mode:mode==='set'?'set':undefined,free:free||undefined,sol:x.log,plans:e.plans.size,ratio:e.win/e.tot,unused:p.hand.filter(c=>!used.has(c.name)).map(c=>c.name)};
 },
 };
 
@@ -1159,15 +1304,18 @@ const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 // 出題の流れ: 用意した問題(初回のみ)→ 自動生成(★4,★4,★5…)を順に出す。選択・問題名はなし。
 // 生成は Web Worker で裏で進め、常に2問先まで用意する。Worker が使えない環境では、待ち時間にだけ生成する。
 // 難易度は殴り算と同じく選べる。表示は★4/★6/★8、中身は生成器の★3/★4/★5。難易度ごとに出題キューを持つ
-let G={lvl:4,queues:{3:[],4:[],5:[]},cur:null,hist:[],s:null,sel:null,show:false,job:null,waiting:false};
+let G={lvl:4,mode:'normal',queues:{3:[],4:[],5:[],s3:[],s4:[],s5:[]},cur:null,hist:[],s:null,sel:null,show:false,job:null,waiting:false};
 const LVL={3:'★4',4:'★6',5:'★8'};
-const RKx=()=>window.RK;
+// ランキング・称号は通常モードのみ。伏せありモードでは RK を見せない
+const RKx=()=>G.mode==='set'?null:window.RK;
+// 問題の列: 通常は 3/4/5、伏せありは s3/s4/s5
+const QK=l=>(G.mode==='set'?'s':'')+l,qkOf=p=>(p.mode==='set'?'s':'')+(p.lv||G.lvl);
 const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const FLOW='nk_flow_v2',SEEN='nk_seen_fixed';
 const FIXED=P.map((q,i)=>({...q,id:'p'+(i+1)}));
-const Q=()=>G.queues[G.lvl];
+const Q=()=>G.queues[QK(G.lvl)];
 const fixedFor=l=>{const seen=store.get(SEEN,[]);return FIXED.filter(q=>q.lv===l&&!seen.includes(q.id))};
-function snap(){return{v:8,lvl:G.lvl,queues:G.queues,cur:G.cur,hist:G.hist,s:G.s,show:G.show}}
+function snap(){return{v:8,lvl:G.lvl,mode:G.mode,queues:G.queues,cur:G.cur,hist:G.hist,s:G.s,show:G.show}}
 function persist(){store.set(FLOW,snap())}
 function loadPuzzle(p0){
   const{_s,_hist,_show,...p}=p0; // 難易度を切り替えて戻ったときは、解きかけの盤面から再開
@@ -1182,16 +1330,27 @@ function nextPuzzle(){
 function setLevel(l){
   if(l===G.lvl&&G.s)return;
   // 解きかけの問題はその難易度の先頭に戻しておく(戻ってきたら続きから出る)
-  if(G.cur&&G.s&&G.s.lp>0){const k=G.queues[G.cur.lv]?G.cur.lv:G.lvl;G.queues[k].unshift({...G.cur,_s:G.s,_hist:G.hist,_show:G.show})}
+  if(G.cur&&G.s&&G.s.lp>0){const k=qkOf(G.cur);(G.queues[k]||=[]).unshift({...G.cur,_s:G.s,_hist:G.hist,_show:G.show})}
   G.lvl=l;RKx()?.setLevel?.(LVL[l].slice(1));
-  if(G.job&&G.job.lvl!==l)stopGen();
+  if(G.job&&G.job.qk!==QK(l))stopGen();
   nextPuzzle();
 }
-function worstOpp(s){let w=null,wd=Infinity;for(const o of legal(s)){let d;try{d=solve(apply(s,o),new Map(),40000).d}catch(e){d=0}if(d<wd){wd=d;w=o}}return w}
+// モード切替(通常 / 伏せあり)。難易度は共通、問題の列はモードごとに別
+function setMode(m){
+  m=m==='set'?'set':'normal';if(m===G.mode&&G.s)return;
+  if(G.cur&&G.s&&G.s.lp>0&&G.cur.id!=='tut'){const k=qkOf(G.cur);(G.queues[k]||=[]).unshift({...G.cur,_s:G.s,_hist:G.hist,_show:G.show})}
+  G.mode=m;if(m==='normal')RKx()?.setLevel?.(LVL[G.lvl].slice(1));
+  if(G.job&&G.job.qk!==QK(G.lvl))stopGen();
+  nextPuzzle();
+}
+function worstOpp(s){let w=null,wd=Infinity;for(const o of legal(s)){let d;try{const n=apply(s,o);d=(s.lp-n.lp)+solve(n,new Map(),40000).d}catch(e){d=0}if(d<wd){wd=d;w=o}}return w}
+function trapBan(name){const f=fxLayer(),b=document.createElement('div');b.className='trapban';b.textContent='相手:「'+name+'」発動!';f.appendChild(b);
+  b.animate(RM.matches?[{opacity:0},{opacity:1,offset:.1},{opacity:1,offset:.8},{opacity:0}]:[{opacity:0,transform:'translate(-50%,-50%) scale(1.6)'},{opacity:1,transform:'translate(-50%,-50%) scale(1)',offset:.15},{opacity:1,offset:.8},{opacity:0,transform:'translate(-50%,-80%)'}],{duration:1600,easing:'ease-out'});setTimeout(()=>b.remove(),1650);HAP.buzz?.([30,40,30],[0])}
 function act(a){
   const fx=fxBefore(a);
   G.hist.push(G.s);G.s=apply(G.s,a);G.sel=null;
-  if(G.s.pend)G.s=apply(G.s,worstOpp(G.s));
+  // 相手の番(リバース効果・伏せカード)。相手はこちらに一番不利な選択をする。発動が続くこともある
+  for(let i=0;G.s.pend&&i<8;i++){const o=worstOpp(G.s);if(o.t==='trap'&&o.i>=0)trapBan(G.s.ost[o.i].name);G.s=apply(G.s,o)}
   if(G.s.lp<=0)RKx()?.onClear();else if(!legal(G.s).length)RKx()?.onFail('行き詰まった');
   render();fxAfter(fx);
 }
@@ -1209,7 +1368,7 @@ function clickId(id){
   if(id[0]==='h')acts=L.filter(a=>a.h===+id.slice(1)&&a.t!=='attack');
   else if(id[0]==='m')acts=L.filter(a=>['attack','eff','pos','flip'].includes(a.t)&&a.a===+id.slice(1));
   else if(id==='direct')return;
-  else if(id[0]==='g'||id[0]==='x'||id[0]==='s'){G.sel={src:id,acts:[],ch:{}};return render()}
+  else if(id[0]==='g'||id[0]==='x'||id[0]==='s'||id[0]==='t'){G.sel={src:id,acts:[],ch:{}};return render()}
   G.sel={src:id,acts,ch:{}};render();
 }
 
@@ -1218,6 +1377,7 @@ const EQSUM={mega:'攻撃力2倍か半分',unite:'1体につき+800',mage:'魔�
 function spellSum(c){const e=c.eff;return esc(e==='pump'?`攻撃力+${c.n}`:e==='burn'?`${c.n}ダメージ`:e==='equip'?EQSUM[c.q]||'':e==='doubleType'?`${c.type}族の攻撃力2倍`
   :e==='destroyMin'||e==='destroyMax'?`${c.stat==='def'?'守備力':'攻撃力'}${e==='destroyMin'?'最低':'最高'}を破壊`
   :{shrink:'元々の攻撃力半分',grant:'貫通を与える',ec:'表示変更/奪取',reborn:'墓地から特殊召喚',fusion:'融合召喚',chalice:'+400・効果無効',moon:'裏側守備にする',burial:'800払い蘇生',blackhole:'全モンスター破壊',crush:'守備表示を破壊',goat:'羊トークン4体',hammer:'攻撃力最高を破壊',raigeki:'相手を全破壊'}[e]||{normal:'通常魔法',quick:'速攻魔法',equip:'装備魔法'}[c.sub])}
+const TRSUM={mirror:'攻撃宣言時:攻撃表示を全破壊',armor:'攻撃宣言時:攻撃モンスター破壊',cyl:'攻撃宣言時:無効+攻撃力分ダメージ',dimp:'攻撃宣言時:攻撃モンスター除外',negatk:'攻撃宣言時:無効+バトル終了',hole:'召喚・反転:攻1000以上を破壊',pit:'召喚時:攻1500以上を除外',torrent:'召喚時:全モンスター破壊',decree:'LP半分:魔法・召喚を無効'};
 function cardHTML(m,id,side){
   const isM=!m.kind||m.kind==='monster';
   const cls=['card',isM?'mon':'spl'];
@@ -1239,8 +1399,8 @@ function cardHTML(m,id,side){
     if(m.pos==='def'||m.pos==='set')pos=m.pos==='set'?'<span class="pos set">裏側</span>':'<span class="pos">守備</span>';
     if(m.negated)art+='<br>効果無効';
   }else{
-    art=spellSum(m);
-    st=`<span class="sub">${{normal:'通常魔法',quick:'速攻魔法',equip:'装備魔法'}[m.sub]||''}</span>`;
+    art=m.kind==='trap'?esc(TRSUM[m.tr]||''):m.eff==='mst'?'魔法・罠1枚を破壊':m.eff==='hfd'?'相手の魔法・罠を全破壊':spellSum(m);if(m.kind==='trap')cls.push('trp');
+    st=`<span class="sub">${m.kind==='trap'?(m.sub==='counter'?'カウンター罠':'通常罠'):{normal:'通常魔法',quick:'速攻魔法',equip:'装備魔法'}[m.sub]||''}</span>`;
   }
   return `<button class="${cls.join(' ')}" data-id="${id}" aria-label="${esc(m.name)}${isM&&pos?(m.pos==='set'?'(裏側守備表示)':'(守備表示)'):''}"><span class="nm">${pos}${side==='grave'?`<small class="own">${m.owner==='opp'?'相手':'自分'}</small>`:''}${esc(m.name)}</span><span class="art">${art}</span><span class="st">${st}</span></button>`;
 }
@@ -1384,9 +1544,9 @@ const TUT={id:'tut',lv:3,tut:1,my:8000,lp:1400,opp:[{...C.HARPY,pos:'atk'}],mine
   why:'攻撃表示のモンスターを攻撃すると、攻撃力の差が相手のダメージになる。そのままだと差は700。突進で700上げると、差がちょうど1400になる。'};
 function startTut(){
   store.set(TUTK,1);
-  if(G.cur&&G.s&&G.s.lp>0&&G.cur.id!=='tut'){const k=G.queues[G.cur.lv]?G.cur.lv:G.lvl;G.queues[k].unshift({...G.cur,_s:G.s,_hist:G.hist,_show:G.show})}
+  if(G.cur&&G.s&&G.s.lp>0&&G.cur.id!=='tut'){const k=qkOf(G.cur);(G.queues[k]||=[]).unshift({...G.cur,_s:G.s,_hist:G.hist,_show:G.show})}
   G.queues[3]=G.queues[3].filter(q=>q.id!=='tut');G.queues[3].unshift({...TUT});
-  if(G.job&&G.job.lvl!==3)stopGen();G.lvl=3;RKx()?.setLevel?.('4');nextPuzzle();
+  G.mode='normal';if(G.job&&G.job.qk!==QK(3))stopGen();G.lvl=3;RKx()?.setLevel?.('4');nextPuzzle();
 }
 function tutStep(){
   const s=G.s;if(!s||!G.cur||G.cur.id!=='tut'||s.lp<=0||DR?.on||performance.now()<(FX.until||0))return null;
@@ -1447,7 +1607,7 @@ function render(){
   const rb=$('rkBadge'),ro=$('rkOpen');if(rb)rb.innerHTML=rkB();if(ro)ro.hidden=!RKx();
   ['reset','ans','skip'].forEach(i=>$(i).disabled=!s);
   if(!s){
-    $('board').innerHTML=`<div class="wait">${LVL[G.lvl]}の問題を作っています…${G.lvl===5?'<small>★8は1分ほどかかることがあります</small>':''}<small id="gprog">${G.job?`候補を ${G.job.n} 件調べました`:''}</small></div>`;
+    $('board').innerHTML=`<div class="wait">${G.mode==='set'?'伏せあり ':''}${LVL[G.lvl]}の問題を作っています…${G.lvl===5?'<small>★8は1分ほどかかることがあります</small>':''}<small id="gprog">${G.job?`候補を ${G.job.n} 件調べました`:''}</small></div>`;
     ['status','log','prompt'].forEach(i=>$(i).textContent='');$('sol').hidden=true;hideSheet();return;
   }
   const k=G.sel&&curKey(G.sel);
@@ -1456,16 +1616,18 @@ function render(){
   $('board').innerHTML=`
    <div class="lp${dTgt?' tgt':''}" data-id="direct"><span class="lbl">相手LP</span><span class="num">${s.lp}</span><span class="bar"><i style="width:${s.lp/s.start*100}%"></i></span></div>
    <div class="zl op"><span>相手フィールド</span></div>
+   ${G.mode==='set'||(s.ost&&s.ost.length)||(pz&&pz.ost)?`<div class="zone stz">${(s.ost||[]).map((c,j)=>cardHTML(c,'t'+j,'opp')).join('')||'<span class="empty">伏せカードなし</span>'}</div>`:''}
    <div class="zone opz">${s.opp.map((o,j)=>cardHTML(o,'o'+j,'opp')).join('')||'<span class="empty">モンスターなし</span>'}</div>
    <div class="mid"><div class="phase"><span class="${ph==='main'?'on':''}">メイン1</span><span class="${battle?'on':''}">バトル</span><span class="${ph==='main2'?'on':''}">メイン2</span></div>
      <div class="midr"><button class="rulelink" id="rulesBtn" type="button">ルール</button><button class="btn ghost sm" id="undo" ${G.hist.length&&s.lp>0?'':'disabled'}>↶ 一手戻す</button>${ph==='main'?`<button class="btn" id="toBattle" ${s.lp<=0?'disabled':''}>バトルフェイズへ</button>`:ph==='battle'?`<button class="btn ghost" id="toMain2" ${s.lp<=0||!legal(s).some(a=>a.t==='phase2')?'disabled':''}>メインフェイズ2へ</button>`:''}</div></div>
    <div class="zone mez">${s.mine.map((m,j)=>cardHTML(m,'m'+j,'mine')).join('')||'<span class="empty">モンスターなし</span>'}</div>
    <div class="zl me"><span>自分フィールド・${s.summoned?'通常召喚:済':'通常召喚:未'}</span><span class="mylp">自分LP <b>${s.my}</b></span></div>
-   <div class="zl"><span>手札</span></div>
-   <div class="zone" style="min-height:auto">${s.hand.map((c,h)=>cardHTML(c,'h'+h,'hand')).join('')||'<span class="empty">手札なし</span>'}</div>
-   ${s.grave.length?`<div class="zl"><span>墓地(自分・相手)</span></div><div class="gzone">${s.grave.map((g,j)=>cardHTML(g,'g'+j,'grave')).join('')}</div>`:''}
-   ${s.sg.length?`<div class="zl"><span>魔法カードの墓地</span></div><div class="gzone">${s.sg.map((g,j)=>cardHTML(g,'s'+j,'sgrave')).join('')}</div>`:''}
-   ${s.extra.length?`<div class="zl"><span>エクストラデッキ</span></div><div class="gzone">${s.extra.map((g,j)=>cardHTML(g,'x'+j,'extra')).join('')}</div>`:''}
+   <div class="handrow${s.grave.length||s.sg.length||s.extra.length?' side':''}">
+    <div class="hcol"><div class="zl"><span>手札</span></div>
+     <div class="zone hz" style="min-height:auto">${s.hand.map((c,h)=>cardHTML(c,'h'+h,'hand')).join('')||'<span class="empty">手札なし</span>'}</div></div>
+    ${(()=>{const gy=s.grave.map((g,j)=>cardHTML(g,'g'+j,'grave')).join('')+s.sg.map((g,j)=>cardHTML(g,'s'+j,'sgrave')).join(''),ex=s.extra.map((g,j)=>cardHTML(g,'x'+j,'extra')).join('');
+      return gy||ex?`<div class="gcol">${gy?`<div class="zl"><span>墓地</span></div><div class="gpile">${gy}</div>`:''}${ex?`<div class="zl"><span>EX</span></div><div class="gpile">${ex}</div>`:''}</div>`:''})()}
+   </div>
    ${s.lp<=0?`<div class="win"><div><h2>LP 0</h2><p>削り切った! ${G.hist.length}手でクリア</p>${RKx()?`<p>${RKx().badgeHTML()}</p>`:''}<button class="btn" id="next">次の問題へ</button></div></div>`:''}`;
   fitDef();animLP();markDrag();tutKick();
   renderPrompt();
@@ -1482,11 +1644,11 @@ function render(){
   so.innerHTML=`<h2 style="font-size:18px;margin:0">解答</h2><ol>${pz.sol.map(x=>`<li>${esc(x)}</li>`).join('')}</ol><p>${esc(pz.why)}</p>`;
 }
 
-function findCard(id){const s=G.s,i=+id.slice(1);return id[0]==='h'?s.hand[i]:id[0]==='m'?s.mine[i]:id[0]==='g'?s.grave[i]:id[0]==='x'?s.extra[i]:id[0]==='s'?s.sg[i]:s.opp[i]}
+function findCard(id){const s=G.s,i=+id.slice(1);return id[0]==='h'?s.hand[i]:id[0]==='m'?s.mine[i]:id[0]==='g'?s.grave[i]:id[0]==='x'?s.extra[i]:id[0]==='s'?s.sg[i]:id[0]==='t'?s.ost[i]:s.opp[i]}
 
 function onGenerated(e,seed,lvl){
-  G.job=null;G.queues[lvl].push(mkPuzzle(e,seed,lvl));
-  if(G.waiting&&lvl===G.lvl)nextPuzzle();else{persist();ensureGen()}
+  G.job=null;const k=(e.mode==='set'?'s':'')+lvl;(G.queues[k]||=[]).push(mkPuzzle(e,seed,lvl));
+  if(G.waiting&&k===QK(G.lvl))nextPuzzle();else{persist();ensureGen()}
 }
 function genProgress(n){if(G.job)G.job.n=n;const g=$('gprog');if(g)g.textContent=`候補を ${n} 件調べました`}
 let WK=null,wkBroken=false;
@@ -1495,7 +1657,7 @@ function worker(){
   try{
     const src=document.getElementById('wk').textContent;
     WK=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));
-    WK.onmessage=e=>{const d=e.data;if(d.prog!=null)return genProgress(d.prog);if(d.done&&G.job&&G.job.seed===d.job&&G.job.lvl===d.lvl)onGenerated(d.done,d.seed,d.lvl)};
+    WK.onmessage=e=>{const d=e.data;if(d.prog!=null)return genProgress(d.prog);if(d.done&&G.job&&G.job.seed===d.job&&G.job.lvl===d.lvl&&G.job.mode===d.mode)onGenerated(d.done,d.seed,d.lvl)};
     WK.onerror=()=>{wkBroken=true;WK=null;G.job=null;ensureGen()};
   }catch(err){wkBroken=true;WK=null}
   return WK;
@@ -1503,22 +1665,22 @@ function worker(){
 function stopGen(){G.job=null;if(WK){WK.terminate();WK=null}}
 function ensureGen(){
   if(G.job||Q().filter(q=>q.gen).length>=2)return;
-  const lvl=G.lvl,job={n:0,lvl,seed:Math.floor(Math.random()*1e9)};
+  const lvl=G.lvl,mode=G.mode,job={n:0,lvl,mode,qk:QK(lvl),seed:Math.floor(Math.random()*1e9)};
   const w=worker();
-  if(w){G.job=job;w.postMessage({lvl,seed:job.seed});return}
+  if(w){G.job=job;w.postMessage({lvl,mode,seed:job.seed});return}
   if(!G.waiting)return; // Worker なし: 画面が固まらないよう、待っている間だけ生成する
   G.job=job;
   const step=()=>{
     if(G.job!==job)return;
-    const seed=job.seed+job.n++;const p=GEN.candidate(GEN.rng(seed));
-    if(p){const e=GEN.evaluate(p,lvl);if(e)return onGenerated(e,seed,lvl)}
+    const seed=job.seed+job.n++;const p=GEN.candidate(GEN.rng(seed),mode);
+    if(p){const e=GEN.evaluate(p,lvl,mode);if(e)return onGenerated(e,seed,lvl)}
     genProgress(job.n);setTimeout(step,0);
   };
   setTimeout(step,30);
 }
 function mkPuzzle(e,seed,lv){
   const steps=e.sol.filter(l=>!/を破壊$|は戦闘では破壊されない$|攻撃表示になった$/.test(l));
-  return{...e,seed,lv,gen:1,id:`g${seed}-${lv}`,title:`生成問題 ${seed}`,lead:`ソルバーが確かめた、ちょうど0にできる盤面。正解の筋は${e.plans}通り。`,
+  return{...e,seed,lv,gen:1,id:`g${seed}-${lv}${e.mode==='set'?'s':''}`,title:`生成問題 ${seed}`,lead:`ソルバーが確かめた、ちょうど0にできる盤面。正解の筋は${e.plans}通り。`,
     sol:steps,why:`手順はソルバーが見つけた一例(攻撃の順番を入れ替えても成立する場合があります)。`+(e.unused.length?`使わないカード:${e.unused.join('、')}。`:'手札はすべて使います。')+`ランダムに並べた手順のうち、削り切れるのは約${(e.ratio*100).toFixed(2)}%。`};
 }
 
@@ -1537,6 +1699,7 @@ function renderPrompt(){
     if(G.sel.src[0]==='o')w='相手のカード。攻撃対象にするには、自分のモンスターを先に選びます。';
     else if(G.sel.src[0]==='g')w='墓地のモンスター。死者蘇生の対象にできます。';
     else if(G.sel.src[0]==='s')w='墓地の魔法カード。聖なる魔術師のリバースで手札に戻せます。';
+    else if(G.sel.src[0]==='t')w='相手の伏せカード(中身は公開)。相手はあなたに一番不利なタイミングで発動します。サイクロンなどで破壊できます。';
     else if(G.sel.src[0]==='m'&&findCard(G.sel.src).pos==='set')w=s.phase==='battle'?'裏側のモンスターはバトルフェイズ中に反転召喚できません。':'このターンはもう反転召喚できません。';
     else if(G.sel.src[0]==='x')w='エクストラデッキのモンスター。「融合」で融合召喚できます。';
     else if(G.sel.src[0]==='m')w=s.phase==='main'?'攻撃はバトルフェイズで行います。':s.phase==='main2'?'メインフェイズ2では攻撃できません。':'このモンスターはもう攻撃できません。';
@@ -1555,6 +1718,7 @@ function renderPrompt(){
       :G.sel.acts[0].kind==='envoy'?'除外する相手モンスターを選んでください。'
       :G.sel.acts[0].t==='attack'?'攻撃対象を選んでください。'+(G.sel.acts.some(a=>a.tgt==='direct')?'直接攻撃は相手LPをタップ。':'')
       :c.eff==='reborn'?'墓地から特殊召喚するモンスターを選んでください。'
+      :tz.has('t')?'破壊する相手の伏せカードを選んでください。'
       :tz.has('o')&&tz.has('m')?'対象のモンスターを選んでください(自分・相手どちらも可)。'
       :tz.has('o')?(c.eff&&c.eff.startsWith('destroy')?'破壊する相手モンスターを選んでください。':'対象の相手モンスターを選んでください。'):'対象の自分モンスターを選んでください。';
     const none=G.sel.acts.some(a=>a[k]==='none')?`<button class="btn" data-none="${k}">${k==='tgt2'?'1体だけにする':'対象を選ばない'}</button>`:'';
@@ -1595,13 +1759,13 @@ document.addEventListener('click',e=>{
   if(id==='skip'||id==='next')return nextPuzzle();
   if(id==='go')return act(G.sel.acts[0]);
   if(id==='cancel'){G.sel=null;return render()}
-});window.__dbg={get G(){return G},GEN,solve,init,act,load(p){loadPuzzle({...p,id:p.id||'dbg'})}};
+});window.__dbg={get G(){return G},setMode,GEN,solve,init,act,load(p){loadPuzzle({...p,id:p.id||'dbg'})}};
 RKx()?.subscribe?.(()=>{const rb=$('rkBadge');if(rb)rb.innerHTML=rkB()});
 window.claude?.hot?.snapshot?.(snap);
 const boot=d=>{
   const ok=x=>x&&x.v===8&&x.queues;
   const sv=ok(d)?d:store.get(FLOW,null);
-  if(ok(sv)){G={...G,lvl:sv.lvl||4,queues:{3:[],4:[],5:[],...sv.queues},cur:sv.cur,hist:sv.hist||[],s:sv.s,show:!!sv.show};
+  if(ok(sv)){G={...G,lvl:sv.lvl||4,mode:sv.mode==='set'?'set':'normal',queues:{3:[],4:[],5:[],s3:[],s4:[],s5:[],...sv.queues},cur:sv.cur,hist:sv.hist||[],s:sv.s,show:!!sv.show};
     if(!store.get(TUTK,0))return startTut();
     RKx()?.setLevel?.(LVL[G.lvl].slice(1));
     if(G.cur&&G.s){RKx()?.onPuzzle(G.cur.id);render();ensureGen();return}
@@ -1629,7 +1793,7 @@ function atkOf(m,s){
   for(const e of m.eq){if(e==='axe')a+=1000;if(e==='unite')a+=800*faceUp(s);if(e==='mage')a+=500*s.mine.reduce((n,x)=>n+x.eq.length,0)}
   return Math.max(0,a);
 }
-function init(p){return{lp:p.lp,start:p.lp,my:p.my||8000,phase:'main',summoned:false,anySum:false,noSum:false,mine:p.mine.map(m=>mon(m,'me')),opp:p.opp.map(o=>({...o,owner:'opp',base:o.atk,traits:[...(o.traits||[])]})),hand:p.hand.map(c=>({...c})),grave:(p.grave||[]).map(g=>({owner:'me',...g})),sg:(p.sgrave||[]).map(c=>({...c})),extra:(p.extra||[]).map(x=>({...x})),log:[]}}
+function init(p){return{lp:p.lp,start:p.lp,my:p.my||8000,phase:'main',summoned:false,anySum:false,noSum:false,mine:p.mine.map(m=>mon(m,'me')),opp:p.opp.map(o=>({...o,owner:'opp',base:o.atk,traits:[...(o.traits||[])]})),hand:p.hand.map(c=>({...c})),grave:(p.grave||[]).map(g=>({owner:'me',...g})),sg:(p.sgrave||[]).map(c=>({...c})),ost:(p.ost||[]).map(c=>({...c})),extra:(p.extra||[]).map(x=>({...x})),log:[]}}
 function combos(arr,k){if(!k)return[[]];const r=[];arr.forEach((x,i)=>combos(arr.slice(i+1),k-1).forEach(c=>r.push([x,...c])));return r}
 function fusionOpts(s,h){
   const r=[];const c=s.hand[h];
@@ -1663,7 +1827,7 @@ function flipOpts(s,a){
 }
 function legal(s){
   const r=[];if(s.lp<=0||s.my<=0)return r;
-  if(s.pend)return oppFlipOpts(s);
+  if(s.pend)return s.pend.k==='trap'?trapOpts(s):oppFlipOpts(s);
   const main=isMain(s),canSum=!s.noSum&&s.mine.length<5;
   if(s.phase==='main')r.push({t:'phase'});
   s.hand.forEach((c,h)=>{
@@ -1691,6 +1855,8 @@ function legal(s){
     else if(e==='raigeki'){if(s.opp.length)r.push({t:'spell',h})}
     else if(e==='blackhole'){if(s.opp.length||s.mine.length)r.push({t:'spell',h})}
     else if(e==='burn')r.push({t:'spell',h});
+    else if(e==='mst')(s.ost||[]).forEach((_,j)=>r.push({t:'spell',h,tgt:'t'+j}));
+    else if(e==='hfd'){if((s.ost||[]).length)r.push({t:'spell',h})}
     else if(e==='goat'){if(!s.anySum&&s.mine.length<=1)r.push({t:'spell',h})}
     else if(e==='fusion'){if(canSum)r.push(...fusionOpts(s,h))}
   });
@@ -1718,7 +1884,7 @@ function legal(s){
   return r;
 }
 const ix=v=>+v.slice(1);
-function apply(s0,act){
+function apply0(s0,act){
   const s=clone(s0),L=x=>s.log.push(x);
   const toGrave=m=>{if(has(m,'token'))return;s.grave.push({name:m.name,atk:m.base??m.atk,def:m.def,type:m.type,traits:(m.traits||[]).filter(t=>!(m.gp&&t==='pierce')),text:m.text,owner:m.owner||'me'})};
   const leave=m=>{(m.eqc||[]).forEach(c=>s.sg.push(c));m.eqc=[]};
@@ -1727,7 +1893,7 @@ function apply(s0,act){
   const banish=o=>{const A=s.opp.includes(o)?s.opp:s.mine;A.splice(A.indexOf(o),1);leave(o)};
   const bounce=o=>{const A=s.opp.includes(o)?s.opp:s.mine;A.splice(A.indexOf(o),1);leave(o);if(A===s.mine&&!has(o,'token')&&o.owner==='me')s.hand.push({kind:'monster',name:o.name,atk:o.base??o.atk,def:o.def,type:o.type,traits:(o.traits||[]).filter(t=>!(o.gp&&t==='pierce')),text:o.text,flip:o.flip,tribute:o.tribute})};
   const dmg=(n,why)=>{if(n<=0)return;s.lp=Math.max(0,s.lp-n);L(why+' → '+n+' ダメージ(相手LP '+s.lp+')')};
-  const sum=m=>{s.anySum=true;m.justSum=1;s.mine.push(m)};
+  const sum=m=>{s.anySum=true;m.justSum=1;m.sumk='s';s.mine.push(m)};
   const sT=id=>id&&id!=='none'?(id[0]==='m'?s.mine[ix(id)]:id[0]==='o'?s.opp[ix(id)]:null):null;
   if(act.t==='phase'){s.phase='battle';L('バトルフェイズへ');return s}
   if(act.t==='phase2'){s.phase='main2';s.mine.forEach(m=>m.pend=false);L('メインフェイズ2へ');return s}
@@ -1736,7 +1902,7 @@ function apply(s0,act){
     if(act.t==='summon')s.summoned=true;
     if(act.rel){const r=s.mine[ix(act.rel)];killMine(r);L(r.name+' をリリース')}
     sum(mon({name:c.name,atk:c.atk,def:c.def,type:c.type,traits:c.traits,text:c.text,bonus0:c.bonus0}));
-    const nm=s.mine[s.mine.length-1];if(c.bonus0)nm.bonus+=c.bonus0;
+    const nm=s.mine[s.mine.length-1];if(c.bonus0)nm.bonus+=c.bonus0;if(act.t==='summon')nm.sumk='n';
     L(c.name+' を'+(act.t==='ss'?'特殊':act.rel?'アドバンス':'通常')+'召喚(攻撃力 '+atkOf(nm,s)+')');return s;
   }
   if(act.t==='oflip'){const p=s.pend;s.pend=null;const ts=[sT(act.tgt),sT(act.tgt2)].filter(Boolean);
@@ -1746,7 +1912,7 @@ function apply(s0,act){
     return s}
   if(act.t==='pos'){const m=s.mine[act.a];m.pos='atk';m.posChanged=1;L(m.name+' を攻撃表示に変更');return s}
   if(act.t==='flip'){
-    const m=s.mine[act.a];m.pos='atk';m.posChanged=1;s.anySum=true;L(m.name+' を反転召喚(攻撃力 '+atkOf(m,s)+')');
+    const m=s.mine[act.a];m.pos='atk';m.posChanged=1;s.anySum=true;m.sumk='f';L(m.name+' を反転召喚(攻撃力 '+atkOf(m,s)+')');
     const T1=sT(act.tgt),T2=sT(act.tgt2);
     if(m.flip==='penguin'){const ts=[T1,T2].filter(Boolean);ts.forEach(bounce);L(m.name+' のリバース:'+(ts.length?ts.map(t=>t.name).join('と')+' を手札に戻す':'対象を選ばない'))}
     if(m.flip==='hane'&&T1){bounce(T1);L(m.name+' のリバース:'+T1.name+' を手札に戻す')}
@@ -1783,7 +1949,9 @@ function apply(s0,act){
     if(e==='crush'){killOpp(T);P(T.name+' を破壊')}
     if(e==='blackhole'){[...s.mine].forEach(killMine);[...s.opp].forEach(killOpp);P('フィールドのモンスターをすべて破壊')}
     if(e==='burn')dmg(c.n,c.name);
-    if(e==='goat'){s.noSum=true;for(let i=0;i<4;i++)s.mine.push({...mon({name:'羊トークン',atk:0,def:0,type:'獣',traits:['token'],text:'スケープ・ゴートで出たトークン。アドバンス召喚のリリースにはできない。'}),pos:'def'});P('羊トークン4体を守備表示で特殊召喚')}
+    if(e==='mst'){const x=s.ost.splice(ix(act.tgt),1)[0];P('相手の伏せカード「'+x.name+'」を破壊')}
+    if(e==='hfd'){P('相手の伏せカード「'+s.ost.map(x=>x.name).join('」「')+'」をすべて破壊');s.ost=[]}
+    if(e==='goat'){s.noSum=true;for(let i=0;i<4;i++)s.mine.push({...mon({name:'羊トークン',atk:0,def:0,type:'獣',traits:['token'],text:'スケープ・ゴートで出たトークン。アドバンス召喚のリリースにはできない。'}),pos:'def',sumk:'s'});P('羊トークン4体を守備表示で特殊召喚')}
     if(e==='fusion'){const [name,ms]=act.mode.split('|');const ids=ms.split(',');const x=s.extra.find(y=>y.name===name);
       const hi=ids.filter(i=>i[0]==='h').map(ix).sort((a,b)=>b-a),mi=ids.filter(i=>i[0]==='m').map(ix).map(i=>s.mine[i]);
       const adj=i=>i>act.h?i-1:i;hi.map(adj).sort((a,b)=>b-a).forEach(i=>{const y=s.hand.splice(i,1)[0];toGrave(y)});mi.forEach(killMine);
@@ -1817,12 +1985,87 @@ function apply(s0,act){
 }
 function solve(s,memo=new Map(),cap=Infinity){
   if(memo.size>cap)throw new Error('cap');
-  const k=JSON.stringify([s.lp,s.my,s.phase,s.summoned,s.noSum,s.anySum,s.mine,s.opp,s.hand,s.grave,s.extra,s.sg,s.pend]);
+  const k=JSON.stringify([s.lp,s.my,s.phase,s.summoned,s.noSum,s.anySum,s.mine,s.opp,s.hand,s.grave,s.extra,s.sg,s.pend,s.ost]);
   if(memo.has(k))return memo.get(k);
   if(s.pend&&s.lp>0&&s.my>0){let w=null;for(const a of legal(s)){const n=apply(s,a);const r=solve(n,memo,cap);const d=(s.lp-n.lp)+r.d;if(!w||d<w.d)w={d,path:[a,...r.path]}}memo.set(k,w);return w}
   let best={d:0,path:[]};
   for(const a of legal(s)){const n=apply(s,a);if(n.my<=0)continue;const r=solve(n,memo,cap);const d=(s.lp-n.lp)+r.d;if(d>best.d)best={d,path:[a,...r.path]}}
   memo.set(k,best);return best;
+}
+
+// ---- 相手の伏せカード(正体は公開)。相手はこちらに一番不利なタイミング・対象で発動する(ソルバーは min を取る) ----
+// 発動の機会: neg=召喚・反転召喚・特殊召喚(手札から自分で行うもの)と魔法の発動の直前(神の宣告)
+//            atk=攻撃宣言時  sum=召喚・反転召喚・特殊召喚に成功した時
+const isAtkPos=m=>!m.pos||m.pos==='atk';
+function sumHit(c,s,ids){
+  const ok=k=>{const m=s.mine[k.i];if(!m)return false;const a=atkOf(m,s);
+    if(c.tr==='hole')return(k.k==='n'||k.k==='f')&&a>=1000;
+    if(c.tr==='pit')return a>=1500;
+    return c.tr==='torrent'};
+  return ids.find(ok);
+}
+function trapOK(c,s,p){
+  if(p.w==='neg')return c.tr==='decree';
+  if(p.w==='atk')return c.w==='atk';
+  if(p.w==='sum')return c.w==='sum'&&!!sumHit(c,s,p.ids);
+  return false;
+}
+function trapOpts(s){
+  const p=s.pend,r=[{t:'trap',i:-1}],seen=new Set();
+  s.ost.forEach((c,i)=>{if(seen.has(c.tr))return;seen.add(c.tr);if(trapOK(c,s,p))r.push({t:'trap',i})});
+  return r;
+}
+function trapRes(s0,act){
+  const s=clone(s0),p=s.pend;s.pend=null;
+  if(act.i<0){
+    if(p.w==='neg')return apply(s,{...p.act,pn:1});
+    if(p.w==='atk')return apply(s,{...p.act,pa:1});
+    return s;
+  }
+  const L=x=>s.log.push(x);
+  const toGrave=m=>{if(has(m,'token'))return;s.grave.push({name:m.name,atk:m.base??m.atk,def:m.def,type:m.type,traits:(m.traits||[]).filter(t=>!(m.gp&&t==='pierce')),text:m.text,owner:m.owner||'me'})};
+  const leave=m=>{(m.eqc||[]).forEach(c=>s.sg.push(c));m.eqc=[]};
+  const out=m=>{const A=s.mine.includes(m)?s.mine:s.opp;A.splice(A.indexOf(m),1);leave(m)};
+  const kill=m=>{out(m);toGrave(m)};
+  const c=s.ost.splice(act.i,1)[0];
+  L('相手が伏せカード「'+c.name+'」を発動!');
+  if(c.tr==='decree'){
+    const pay=Math.floor(s.lp/2);s.lp-=pay;L('相手は '+pay+' LPを払った(相手LP '+s.lp+')');
+    const a=p.act;
+    if(a.t==='flip'){const m=s.mine[a.a];s.anySum=true;kill(m);L(m.name+' の反転召喚を無効にされ、破壊された');return s}
+    const r=a.rel?s.mine[ix(a.rel)]:null;
+    const cd=s.hand.splice(a.h,1)[0];
+    if(a.t==='spell'){if(cd.eff==='burial')s.my-=800;s.sg.push(cd);L(cd.name+' の発動を無効にされ、破壊された');return s}
+    if(a.t==='summon')s.summoned=true;
+    if(r){kill(r);L(r.name+' をリリース')}
+    s.anySum=true;toGrave({...cd,owner:'me'});L(cd.name+' の召喚を無効にされ、破壊された');return s;
+  }
+  if(p.w==='atk'){
+    const m=s.mine[p.act.a];m.att++;s.mine.forEach(x=>x.pend=false);
+    if(c.tr==='mirror'){const D=s.mine.filter(isAtkPos);D.forEach(kill);L(D.map(x=>x.name).join('と')+' を破壊')}
+    if(c.tr==='armor'){kill(m);L(m.name+' を破壊')}
+    if(c.tr==='dimp'){out(m);L(m.name+' を除外')}
+    if(c.tr==='cyl'){const n=atkOf(m,s);s.my=Math.max(0,s.my-n);L(m.name+' の攻撃は無効 → 自分が '+n+' ダメージ(自分LP '+s.my+')')}
+    if(c.tr==='negatk'){s.phase='main2';L(m.name+' の攻撃は無効。バトルフェイズが終了した')}
+    return s;
+  }
+  if(p.w==='sum'){
+    if(c.tr==='torrent'){const D=[...s.mine,...s.opp];D.forEach(kill);L('フィールドのモンスターをすべて破壊');return s}
+    const m=s.mine[sumHit(c,s,p.ids).i];
+    if(c.tr==='hole'){kill(m);L(m.name+' を破壊')}
+    if(c.tr==='pit'){out(m);L(m.name+' を破壊して除外')}
+  }
+  return s;
+}
+function apply(s0,act){
+  if(act.t==='trap')return trapRes(s0,act);
+  const T=s0.ost||[];
+  if(T.length&&!act.pn&&['summon','ss','flip','spell'].includes(act.t)&&T.some(c=>c.tr==='decree')){const s=clone(s0);s.pend={k:'trap',w:'neg',act};return s}
+  if(T.length&&act.t==='attack'&&!act.pa&&T.some(c=>c.w==='atk')){const s=clone(s0);s.pend={k:'trap',w:'atk',act};return s}
+  const s=apply0(s0,act);
+  const ids=[];s.mine.forEach((m,i)=>{if(m.sumk){ids.push({i,k:m.sumk});delete m.sumk}});
+  if(ids.length&&!s.pend&&s.lp>0&&(s.ost||[]).some(c=>trapOK(c,s,{w:'sum',ids})))s.pend={k:'trap',w:'sum',ids};
+  return s;
 }
 
 const C={
@@ -1887,6 +2130,21 @@ HAMMER:{kind:'spell',sub:'normal',eff:'hammer',name:'ハンマーシュート',t
 RAIGEKI:{kind:'spell',sub:'normal',eff:'raigeki',name:'サンダー・ボルト',text:'相手フィールドのモンスターをすべて破壊する。'},
 });
 
+// 相手の伏せカード(伏せありモード)と、伏せを割る魔法
+Object.assign(C,{
+MIRROR:{kind:'trap',sub:'normal',tr:'mirror',w:'atk',name:'聖なるバリア −ミラーフォース−',text:'通常罠。相手モンスターの攻撃宣言時に発動できる。相手フィールドの攻撃表示モンスターをすべて破壊する。'},
+ARMOR:{kind:'trap',sub:'normal',tr:'armor',w:'atk',name:'炸裂装甲',text:'通常罠。相手モンスターの攻撃宣言時に発動できる。その攻撃モンスター1体を破壊する。'},
+CYL:{kind:'trap',sub:'normal',tr:'cyl',w:'atk',name:'魔法の筒',text:'通常罠。相手モンスターの攻撃宣言時に発動できる。その攻撃を無効にし、そのモンスターの攻撃力分のダメージを相手に与える。'},
+DIMP:{kind:'trap',sub:'normal',tr:'dimp',w:'atk',name:'次元幽閉',text:'通常罠。相手モンスターの攻撃宣言時に発動できる。その攻撃モンスター1体を除外する。'},
+NEGATK:{kind:'trap',sub:'counter',tr:'negatk',w:'atk',name:'攻撃の無力化',text:'カウンター罠。相手モンスターの攻撃宣言時に発動できる。その攻撃を無効にし、その後バトルフェイズを終了する。'},
+HOLE:{kind:'trap',sub:'normal',tr:'hole',w:'sum',name:'落とし穴',text:'通常罠。相手が攻撃力1000以上のモンスターを召喚・反転召喚した時に発動できる。そのモンスターを破壊する。'},
+PIT:{kind:'trap',sub:'normal',tr:'pit',w:'sum',name:'奈落の落とし穴',text:'通常罠。相手が攻撃力1500以上のモンスターを召喚・反転召喚・特殊召喚した時に発動できる。そのモンスターを破壊し、除外する。'},
+TORRENT:{kind:'trap',sub:'normal',tr:'torrent',w:'sum',name:'激流葬',text:'通常罠。モンスターが召喚・反転召喚・特殊召喚された時に発動できる。フィールドのモンスターをすべて破壊する(相手自身のモンスターも)。'},
+DECREE:{kind:'trap',sub:'counter',tr:'decree',w:'neg',name:'神の宣告',text:'カウンター罠。LPを半分払って発動できる。魔法の発動、モンスターの召喚・反転召喚・特殊召喚のどれか1つを無効にして破壊する。(魔法の効果で行う特殊召喚は無効にできない)'},
+MST:{kind:'spell',sub:'quick',eff:'mst',name:'サイクロン',text:'速攻魔法。フィールドの魔法・罠カード1枚を選んで破壊する。'},
+HFD:{kind:'spell',sub:'normal',eff:'hfd',name:'ハーピィの羽根帚',text:'相手フィールドの魔法・罠カードをすべて破壊する。'},
+});
+
 const GEN={
 rng(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}},
 OPP:['MSHIELD','GSOS','VORSE','MCHASER','BEWD','BM','HARPY','MARSH','REAPER','BSG','SKULL','WOLF','ELF','CD','AMAZ','GOBLIN','MITE','PENGUIN','HANE'],
@@ -1894,7 +2152,8 @@ MINE:['MCHASER','VORSE','GSOS','BM','WOLF','ELF','AMAZ','LEG','CD','CTD','BEWD',
 HANDM:['MCHASER','VORSE','MSHIELD','WOLF','ELF','AMAZ','LEG','SKULL','CD','GOBLIN','OX','CANNON','DDL'],
 SPELLS:['HINOTAMA','HAMMER','RAIGEKI','TOSSHIN','SHRINK','LIMIT','FISSURE','SMASH','MEGA','UNITE','MAGE','AXE','METEOR','EC','REBORN','FUSION','CHALICE','MOON','BURIAL','BHOLE','CRUSH','OOKAZI','GOAT'],
 GRAVE:['BM','CD','BEWD','SKULL','WOLF'],
-candidate(r){
+TRAPS:['MIRROR','ARMOR','CYL','DIMP','NEGATK','HOLE','PIT','TORRENT','DECREE'],
+candidate(r,mode){
   const pick=a=>a[Math.floor(r()*a.length)],int=(a,b)=>a+Math.floor(r()*(b-a+1));
   const opp=[];for(let i=int(1,3);i--;){const k=pick(GEN.OPP);const w=k==='MARSH'||k==='REAPER'||k==='BSG'||k==='MSHIELD'||k==='GSOS'||!!C[k].flip;const x=r();opp.push({...C[k],pos:w?(x<.45?'def':x<.85?'set':'atk'):(x<.15?'def':x<.3?'set':'atk')})}
   const mine=[];for(let i=int(0,3);i--;){const m={...C[pick(GEN.MINE)]};const x=r();if(m.flip)m.pos='set';else if(x<.15)m.pos='def';else if(x<.22)m.pos='set';mine.push(m)}
@@ -1915,7 +2174,14 @@ candidate(r){
   if(opp.length>5)return null;
   const my=pick([2000,3000,4000,5000,6000,7000,8000]);
   const sgrave=mine.some(m=>m.flip==='holy')&&r()<.7?[{...C[pick(GEN.SPELLS.filter(x=>!used.has(x)&&x!=='MEGA'&&x!=='FUSION'))]}]:[];
-  return{my,opp,mine,grave,hand,extra,sgrave};
+  const res={my,opp,mine,grave,hand,extra,sgrave};
+  if(mode==='set'){
+    // 伏せありモード: 正体の分かっている罠を1〜2枚。ときどき伏せを割る魔法を手札に
+    const ost=[];for(let i=r()<.55?1:2;i--;){const k=pick(GEN.TRAPS);if(ost.some(c=>c.tr===C[k].tr))return null;ost.push({...C[k]})}
+    res.ost=ost;
+    const x=r();if(x<.25)hand.push({...C.MST});else if(x<.33)hand.push({...C.HFD});
+  }
+  return res;
 },
 exactLP(p){
   let L=GEN.sv({...p,lp:99999}).d;
@@ -1924,36 +2190,41 @@ exactLP(p){
   while(GEN.sv({...p,lp:L+100}).d>=L+100)L+=100;
   return L;
 },
-actKey(s,a){const n=(id)=>id==null?'':id==='direct'?'直接':id[0]==='m'?s.mine[+id.slice(1)].name:id[0]==='o'?s.opp[+id.slice(1)].name:id[0]==='g'?s.grave[+id.slice(1)].name:'';
+actKey(s,a){const n=(id)=>id==null?'':id==='direct'?'直接':id[0]==='m'?s.mine[+id.slice(1)].name:id[0]==='o'?s.opp[+id.slice(1)].name:id[0]==='g'?s.grave[+id.slice(1)].name:id[0]==='t'?s.ost[+id.slice(1)].name:'';
   if(a.t==='attack')return s.mine[a.a].name+'>'+n(a.tgt);
-  if(a.t==='phase'||a.t==='phase2'||a.t==='oflip')return '';
+  if(a.t==='phase'||a.t==='phase2'||a.t==='oflip'||a.t==='trap')return '';
   if(a.t==='pos')return s.mine[a.a].name+'#pos';
   if(a.t==='flip')return s.mine[a.a].name+'#flip>'+n(a.tgt)+n(a.tgt2)+(a.tgt&&a.tgt[0]==='s'?s.sg[+a.tgt.slice(1)].name:'');
   if(a.t==='eff')return s.mine[a.a].name+'#'+a.kind+n(a.rel)+'>'+n(a.tgt);
   return s.hand[a.h].name+':'+(a.mode||'')+n(a.rel)+'>'+n(a.tgt)},
 enumerate(p,cap){
-  let win=0,tot=0;const plans=new Map();let over=false;
-  (function dfs(s,keys){if(over)return;const L=s.pend&&s.lp>0?[GEN.sv(s).path[0]]:legal(s);let any=false;
+  let win=0,tot=0;const plans=new Map();let over=false;const pc=new Map();
+  const opp=s=>{const k=JSON.stringify({...s,log:0});if(!pc.has(k))pc.set(k,GEN.sv(s).path[0]);return pc.get(k)};
+  (function dfs(s,keys){if(over)return;const L=s.pend&&s.lp>0?[opp(s)]:legal(s);let any=false;
     for(const a of L){const n=apply(s,a);if(n.my<=0)continue;any=true;dfs(n,a.t==='phase'||a.t==='phase2'?keys:[...keys,GEN.actKey(s,a)]);if(over)return}
     if(!any){if(++tot>cap){over=true;return}if(s.lp<=0){win++;const k=keys.slice().sort().join('|');if(!plans.has(k))plans.set(k,s.log)}}})(init(p),[]);
   return over?null:{win,tot,plans};
 },
-evaluate(p,lvl){try{return GEN.ev(p,lvl)}catch(e){if(e.message==='cap')return null;throw e}},
+evaluate(p,lvl,mode){try{return GEN.ev(p,lvl,mode)}catch(e){if(e.message==='cap')return null;throw e}},
 sv(p){return solve(p.phase?p:init(p),new Map(),25000)},
-ev(p,lvl){
+ev(p,lvl,mode){
   const T={3:{plans:8,ratio:.02,base:.7,minL:3000},4:{plans:4,ratio:.006,base:.6,minL:4000},5:{plans:2,ratio:.002,base:.5,minL:5000}}[lvl];
+  // 伏せありは伏せ自体が難しさになるので、筋の数・偶然解ける割合・必要LPの基準を一段ゆるめる
+  if(mode==='set')Object.assign(T,{3:{plans:10,ratio:.03,minL:2000},4:{plans:5,ratio:.01,minL:3000},5:{plans:3,ratio:.003,minL:4000}}[lvl]);
   const L=GEN.exactLP(p);if(!L||L<T.minL||L>20000)return null;
   const q={...p,lp:L};
   const base=GEN.sv({...q,hand:[]}).d;if(base>L*T.base)return null;
+  // 伏せありモード: 伏せを無視すればもっと削れる(=伏せが問題に効いている)ものだけ残す
+  let free=0;if(mode==='set'){free=GEN.sv({...q,lp:99999,ost:[],hand:q.hand.filter(c=>c.eff!=='mst'&&c.eff!=='hfd')}).d;if(free<=L)return null}
   const best=GEN.sv(q);let x=init(q);const used=new Set();best.path.forEach(a=>{if(a.h!==undefined)used.add(x.hand[a.h].name);x=apply(x,a)});
   if(used.size<2)return null;
   const e=GEN.enumerate(q,80000);if(!e)return null;
   if(e.plans.size>T.plans||e.win/e.tot>T.ratio)return null;
-  return{...q,sol:x.log,plans:e.plans.size,ratio:e.win/e.tot,unused:p.hand.filter(c=>!used.has(c.name)).map(c=>c.name)};
+  return{...q,mode:mode==='set'?'set':undefined,free:free||undefined,sol:x.log,plans:e.plans.size,ratio:e.win/e.tot,unused:p.hand.filter(c=>!used.has(c.name)).map(c=>c.name)};
 },
 };
 
-onmessage=e=>{const{lvl,seed}=e.data;let n=0;for(;;){const s=seed+n++;const p=GEN.candidate(GEN.rng(s));if(!p)continue;postMessage({prog:n});const r=GEN.evaluate(p,lvl);if(r){postMessage({done:r,seed:s,lvl,job:seed});return}}};
+onmessage=e=>{const{lvl,seed,mode}=e.data;let n=0;for(;;){const s=seed+n++;const p=GEN.candidate(GEN.rng(s),mode);if(!p)continue;postMessage({prog:n});const r=GEN.evaluate(p,lvl,mode);if(r){postMessage({done:r,seed:s,lvl,mode,job:seed});return}}};
 </script>
 
 </body></html>
