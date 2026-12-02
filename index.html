@@ -142,24 +142,41 @@ header.top .logo-tag{font-size:6.5px;letter-spacing:.3em}
 .lvmenu #lvseg button b{font-size:17px;min-width:2.3em;color:var(--gold)}
 .lvmenu #lvseg button span{font-size:13px;color:var(--mut);line-height:1.35;font-weight:700}
 .lvmenu #lvseg button[aria-pressed=true]{border-color:var(--gold);background:#ffc94d1f}
+.lvmenu #mdseg{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.lvmenu #mdseg button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;min-height:48px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;cursor:pointer}
+.lvmenu #mdseg button b{font-size:15px}
+.lvmenu #mdseg button span{font-size:12px;color:var(--mut);line-height:1.35;font-weight:700}
+.lvmenu #mdseg button[aria-pressed=true]{border-color:var(--gold);background:#ffc94d1f}
+.bar .selbtn .lv small{font-size:12px;color:var(--ink);margin-left:4px}
 .game{display:grid;gap:14px;padding-block:8px 40px}
 .board{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px clamp(10px,2vw,20px);display:grid;gap:10px}
 .lp{display:flex;align-items:center;gap:14px;border-radius:12px;padding:8px 12px;border:2px solid transparent;cursor:default}
 .mylp{font-weight:700}
 .mylp b{font:800 18px "M PLUS Rounded 1c",sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
 .gzone{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
-/* 手札の右に墓地(自分・相手・魔法)とエクストラデッキを重ねて置く。下のカードは名前の部分だけ見える */
-.handrow{display:flex;gap:8px;align-items:stretch}
-.handrow .hcol{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
-.handrow .hcol .zone.hz{flex:1}
-.handrow .gcol{flex:none;width:clamp(62px,14vw,76px);display:flex;flex-direction:column;gap:6px}
-.handrow .gcol .zl{justify-content:center}
-.handrow.side .zone.hz{flex-wrap:nowrap;gap:5px}
-.handrow.side .zone.hz .card{flex:0 1 auto;min-width:50px}
-.gpile{display:flex;flex-direction:column;align-items:center;padding:6px 0;border-radius:12px;background:#ffffff05}
-.gpile .card.gv{width:calc(100% - 8px)}
-.gpile .card.gv:not(:last-child){margin-bottom:-42px}
-.gpile .card.gv.tgt,.gpile .card.gv:hover{z-index:1}
+/* 手札の右に墓地とエクストラデッキを小さな山で置く。山をタップすると手札の下に全部広げる */
+.handrow{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+.handrow.side{grid-template-columns:minmax(0,1fr) clamp(50px,13.5vw,72px)}
+.handrow .zone.hz{grid-column:1;min-height:auto}
+.handrow.side .zone.hz{gap:4px;padding:6px 4px}
+.handrow.side .zone.hz .card{flex:1 1 52px;width:auto;max-width:clamp(64px,17vw,108px);overflow:hidden}
+.handrow .gcol{grid-column:2;grid-row:2;display:flex;flex-direction:column;gap:6px;padding:0 4px 4px 0}
+.gtile{flex:1 1 0;min-height:46px;display:flex;flex-direction:column;justify-content:space-between;gap:2px;padding:4px;border-radius:9px;border:2px solid #ffffff1f;color:#fff;font:inherit;text-align:left;cursor:pointer;filter:saturate(.5);box-shadow:0 2px 6px #0006}
+.gtile.many{box-shadow:2px 2px 0 -1px #3a4058,4px 4px 0 -2px #2a2f44,0 2px 6px #0006}
+.gtile.c-mon{background:linear-gradient(160deg,#d08a35,#7f4c16)}
+.gtile.c-nrm{background:linear-gradient(160deg,#d9b650,#7a5f18)}
+.gtile.c-ex{background:linear-gradient(160deg,#8d5bb5,#4f2d6e)}
+.gtile.c-spl{background:linear-gradient(160deg,#21a08f,#0f4f47)}
+.gtile.c-trp{background:linear-gradient(160deg,#c04a8c,#5c1a45)}
+.gtile .gh2{display:flex;align-items:baseline;justify-content:space-between;gap:2px;white-space:nowrap;letter-spacing:-.02em;font-size:10px;font-weight:800;color:#ffffffd9;text-shadow:0 1px 0 #0006}
+.gtile .gh2 b{font:800 16px/1 "M PLUS Rounded 1c",sans-serif;color:#fff}
+.gtile .gt{font-size:10px;font-weight:700;line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:keep-all;overflow-wrap:anywhere;text-shadow:0 1px 0 #0006}
+.gtile.open{filter:none;border-color:var(--gold)}
+.gtile.tgtp{filter:none;outline:3px dashed var(--gold);outline-offset:2px}
+.gopen{display:grid;gap:6px}
+.gopen .zl b{color:var(--ink)}
+.gopen .zone.gz{min-height:auto;gap:8px}
+.gx{background:none;border:0;padding:0;color:var(--mut);font:inherit;font-size:13px;font-weight:700;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 .card.gv{width:clamp(56px,12vw,76px);filter:saturate(.45);font-size:12px}
 .card.gv .art{display:none}
 .card.gv .st{font-size:11px;flex-direction:column;gap:2px}
@@ -334,6 +351,11 @@ ol.log li.dm{color:var(--ink)}
       <button data-lvl="3"><b>★4</b><span>まずはここから</span></button>
       <button data-lvl="4"><b>★6</b><span>ひとひねり必要</span></button>
       <button data-lvl="5"><b>★8</b><span>いちばん難しい。連続クリアがランキング・称号の対象</span></button>
+    </div>
+    <div class="lbl" style="margin-top:12px">モード</div>
+    <div id="mdseg" role="group" aria-label="モード">
+      <button data-gmode="normal"><b>通常</b><span>相手の伏せカードなし</span></button>
+      <button data-gmode="set"><b>伏せあり</b><span>相手の罠をかわして削る。ランキング対象外</span></button>
     </div>
   </div>
 </div></div>
@@ -1461,7 +1483,7 @@ function paintLP(t){
 }
 
 // 守備表示のカードは横長のまま。文字があふれる時だけ説明の字を小さくする
-function fitDef(){document.querySelectorAll('.card.def,.card.spl:not(.gv)').forEach(c=>{const a=c.querySelector('.art');let f=parseFloat(getComputedStyle(a).fontSize);while(c.scrollHeight>c.clientHeight+1&&f>8){f-=.5;a.style.fontSize=f+'px'}})}
+function fitDef(){document.querySelectorAll('.card.def,.card.spl:not(.gv),.handrow.side .hz .card').forEach(c=>{const a=c.querySelector('.art');let f=parseFloat(getComputedStyle(a).fontSize);while(c.scrollHeight>c.clientHeight+1&&f>8){f-=.5;a.style.fontSize=f+'px'}})}
 document.fonts&&document.fonts.ready.then(fitDef);
 
 // 攻撃の動き: 攻撃したカードが相手に飛んでいき、当たった所が光って揺れる。破壊されたカードは割れて飛び散る
@@ -1591,9 +1613,29 @@ $('tutBtn')?.addEventListener('click',()=>{lvMenu(false);startTut();scrollTo({to
 // 難易度の選択ボタン(▼)で、★4/★6/★8 の一覧を開く。選ぶか外を押すと閉じる
 function lvMenu(open){const m=$('lvMenu'),b=$('lvBtn');if(!m)return;m.hidden=!open;b?.setAttribute('aria-expanded',String(open))}
 $('lvBtn')?.addEventListener('click',()=>lvMenu($('lvMenu').hidden));
-$('lvMenu')?.addEventListener('click',e=>{if(e.target.closest('[data-lvl]'))lvMenu(false)});
+$('lvMenu')?.addEventListener('click',e=>{if(e.target.closest('[data-lvl]'))lvMenu(false);const m=e.target.closest('[data-gmode]');if(m){lvMenu(false);setMode(m.dataset.gmode)}});
 document.addEventListener('click',e=>{if(!$('lvMenu')?.hidden&&!e.target.closest('#lvMenu,#lvBtn'))lvMenu(false)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){lvMenu(false);rulesDlg(false)}});
+// 墓地とエクストラデッキ: 手札の右に山で置き、タップで手札の下に全部広げる。墓地のカードを選ぶ時(死者蘇生など)は自動で広げる
+const GY={g:false,x:false,id:null};
+function gyPiles(s){
+  if(GY.id!==G.cur?.id)Object.assign(GY,{g:false,x:false,id:G.cur?.id});
+  const tg=re=>!!G.sel&&G.sel.acts.some(a=>KEYS.some(k=>typeof a[k]==='string'&&re.test(a[k]))),P=[];
+  const gy=[...s.grave.map((c,j)=>[c,'g'+j,'grave']),...s.sg.map((c,j)=>[c,'s'+j,'sgrave'])];
+  if(gy.length)P.push({k:'g',lbl:'墓地',cs:gy,auto:tg(/^[gs]\d/)});
+  if(s.extra.length)P.push({k:'x',lbl:'EX',cs:s.extra.map((c,j)=>[c,'x'+j,'extra']),auto:tg(/^x\d/)});
+  P.forEach(p=>p.open=GY[p.k]||p.auto);return P;
+}
+function gyCol(P){
+  if(!P.length)return'';
+  return`<div class="gcol">${P.map(p=>{const t=p.cs[p.cs.length-1][0],isM=!t.kind||t.kind==='monster';
+    const c=isM?(p.k==='x'||t.mats?'ex':/^通常モンスター/.test(t.text||'')?'nrm':'mon'):t.kind==='trap'?'trp':'spl';
+    return`<button class="gtile c-${c}${p.cs.length>1?' many':''}${p.open?' open':''}${p.auto?' tgtp':''}" data-gy="${p.k}" aria-expanded="${p.open}" aria-label="${p.lbl} ${p.cs.length}枚(${p.open?'閉じる':'広げる'})"><span class="gh2">${p.lbl}<b>${p.cs.length}</b></span><span class="gt">${esc(t.name)}</span></button>`}).join('')}</div>`;
+}
+function gyOpen(P){
+  return P.filter(p=>p.open).map(p=>`<div class="gopen"><div class="zl"><span>${p.lbl==='EX'?'エクストラデッキ':'墓地'} <b>${p.cs.length}枚</b>${p.auto?'・光っているカードを選べます':''}</span>${p.auto?'':`<button class="gx" data-gy="${p.k}">閉じる</button>`}</div><div class="zone gz">${p.cs.map(([c,id,side])=>cardHTML(c,id,side)).join('')}</div></div>`).join('');
+}
+document.addEventListener('click',e=>{const t=e.target.closest('#board [data-gy]');if(t&&G.s){const k=t.dataset.gy;GY[k]=!GY[k];render()}});
 // 「ルール」(盤面の「バトルフェイズへ」の行)で、ルールのウィンドウを開く
 function rulesDlg(open){const d=$('rulesDlg');if(!d||d.hidden===!open)return;d.hidden=!open;if(open)$('rulesX')?.focus();else $('rulesBtn')?.focus()}
 document.addEventListener('click',e=>{if(e.target.closest('#rulesBtn'))return rulesDlg(true);if(e.target.id==='rulesDlg'||e.target.closest('#rulesX'))rulesDlg(false)});
@@ -1603,7 +1645,8 @@ function render(){
   const s=G.s,pz=G.cur;
   persist();
   document.querySelectorAll('#lvseg button').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.lvl===G.lvl)));
-  const lc=$('lvCur');if(lc)lc.textContent=LVL[G.lvl];
+  document.querySelectorAll('#mdseg button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.gmode===G.mode)));
+  const lc=$('lvCur');if(lc)lc.innerHTML=LVL[G.lvl]+(G.mode==='set'?'<small>伏せあり</small>':'');
   const rb=$('rkBadge'),ro=$('rkOpen');if(rb)rb.innerHTML=rkB();if(ro)ro.hidden=!RKx();
   ['reset','ans','skip'].forEach(i=>$(i).disabled=!s);
   if(!s){
@@ -1622,12 +1665,11 @@ function render(){
      <div class="midr"><button class="rulelink" id="rulesBtn" type="button">ルール</button><button class="btn ghost sm" id="undo" ${G.hist.length&&s.lp>0?'':'disabled'}>↶ 一手戻す</button>${ph==='main'?`<button class="btn" id="toBattle" ${s.lp<=0?'disabled':''}>バトルフェイズへ</button>`:ph==='battle'?`<button class="btn ghost" id="toMain2" ${s.lp<=0||!legal(s).some(a=>a.t==='phase2')?'disabled':''}>メインフェイズ2へ</button>`:''}</div></div>
    <div class="zone mez">${s.mine.map((m,j)=>cardHTML(m,'m'+j,'mine')).join('')||'<span class="empty">モンスターなし</span>'}</div>
    <div class="zl me"><span>自分フィールド・${s.summoned?'通常召喚:済':'通常召喚:未'}</span><span class="mylp">自分LP <b>${s.my}</b></span></div>
-   <div class="handrow${s.grave.length||s.sg.length||s.extra.length?' side':''}">
-    <div class="hcol"><div class="zl"><span>手札</span></div>
-     <div class="zone hz" style="min-height:auto">${s.hand.map((c,h)=>cardHTML(c,'h'+h,'hand')).join('')||'<span class="empty">手札なし</span>'}</div></div>
-    ${(()=>{const gy=s.grave.map((g,j)=>cardHTML(g,'g'+j,'grave')).join('')+s.sg.map((g,j)=>cardHTML(g,'s'+j,'sgrave')).join(''),ex=s.extra.map((g,j)=>cardHTML(g,'x'+j,'extra')).join('');
-      return gy||ex?`<div class="gcol">${gy?`<div class="zl"><span>墓地</span></div><div class="gpile">${gy}</div>`:''}${ex?`<div class="zl"><span>EX</span></div><div class="gpile">${ex}</div>`:''}</div>`:''})()}
-   </div>
+   ${(()=>{const P=gyPiles(s);return`<div class="handrow${P.length?' side':''}">
+    <div class="zl"><span>手札</span></div>
+    <div class="zone hz">${s.hand.map((c,h)=>cardHTML(c,'h'+h,'hand')).join('')||'<span class="empty">手札なし</span>'}</div>
+    ${gyCol(P)}
+   </div>${gyOpen(P)}`})()}
    ${s.lp<=0?`<div class="win"><div><h2>LP 0</h2><p>削り切った! ${G.hist.length}手でクリア</p>${RKx()?`<p>${RKx().badgeHTML()}</p>`:''}<button class="btn" id="next">次の問題へ</button></div></div>`:''}`;
   fitDef();animLP();markDrag();tutKick();
   renderPrompt();
@@ -1681,7 +1723,7 @@ function ensureGen(){
 function mkPuzzle(e,seed,lv){
   const steps=e.sol.filter(l=>!/を破壊$|は戦闘では破壊されない$|攻撃表示になった$/.test(l));
   return{...e,seed,lv,gen:1,id:`g${seed}-${lv}${e.mode==='set'?'s':''}`,title:`生成問題 ${seed}`,lead:`ソルバーが確かめた、ちょうど0にできる盤面。正解の筋は${e.plans}通り。`,
-    sol:steps,why:`手順はソルバーが見つけた一例(攻撃の順番を入れ替えても成立する場合があります)。`+(e.unused.length?`使わないカード:${e.unused.join('、')}。`:'手札はすべて使います。')+`ランダムに並べた手順のうち、削り切れるのは約${(e.ratio*100).toFixed(2)}%。`};
+    sol:steps,why:`手順はソルバーが見つけた一例(攻撃の順番を入れ替えても成立する場合があります)。`+(e.unused.length?`使わないカード:${e.unused.join('、')}。`:'手札はすべて使います。')+`ランダムに並べた手順のうち、削り切れるのは約${(e.ratio*100).toFixed(2)}%。`+(e.mode==='set'&&e.ost?`伏せカード(${e.ost.map(c=>c.name).join('、')})がなければ最大${e.free}まで削れる盤面。相手は一番困るタイミングで発動してくるので、発動させない・発動されても届く順番を選ぶ必要がある。`:'')};
 }
 
 function renderPrompt(){
