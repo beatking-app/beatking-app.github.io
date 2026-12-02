@@ -1,0 +1,137 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ---- 調整できる値（アプリ側 src/template4.html の RK_LIMIT と合わせる） ----
+    // 初回登録で載せられる記録の上限（各モード）
+    function createCap() { return 30; }
+    // 1回の書き込みで伸ばせる記録の上限（各モード）
+    function stepCap() { return 10; }
+    // 記録を1問伸ばすのに必要な、前回の書き込みからの秒数
+    function secPerWin() { return 5; }
+
+    function validCount(d, k) { return d[k] is int && d[k] >= 0 && d[k] <= 9999; }
+    // 日付は「2026/11/27」の形（記録なしのときは空文字）だけ
+    function validDate(d, k) {
+      return d[k] is string && d[k].matches('^(20[0-9]{2}/(1[0-2]|[1-9])/(3[01]|[12][0-9]|[1-9]))?$');
+    }
+    function isGoogleUser(uid) {
+      return request.auth != null && request.auth.uid == uid
+        && request.auth.token.firebase.sign_in_provider == 'google.com';
+    }
+    function validRow(d) {
+      return d.keys().hasOnly(['name', 'basic', 'fdn', 'read', 'basicAt', 'fdnAt', 'readAt', 'ts'])
+        && d.keys().hasAll(['name', 'basic', 'fdn', 'read', 'basicAt', 'fdnAt', 'readAt', 'ts'])
+        && d.name is string && d.name.size() <= 16
+        && validCount(d, 'basic') && validCount(d, 'fdn') && validCount(d, 'read')
+        && validDate(d, 'basicAt') && validDate(d, 'fdnAt') && validDate(d, 'readAt')
+        && d.ts == request.time;   // 書き込み時刻はサーバーが付ける（serverTimestamp）
+    }
+    function createOk(n) {
+      return n.basic <= createCap() && n.fdn <= createCap() && n.read <= createCap();
+    }
+    // 記録は下げられない／1回に伸ばせるのは stepCap まで／伸ばした分だけ時間がたっていること
+    function stepOk(n, o) {
+      let gain = (n.basic - o.basic) + (n.fdn - o.fdn) + (n.read - o.read);
+      return n.basic >= o.basic && n.fdn >= o.fdn && n.read >= o.read
+        && n.basic - o.basic <= stepCap() && n.fdn - o.fdn <= stepCap() && n.read - o.read <= stepCap()
+        && (gain == 0 || !('ts' in o) || request.time >= o.ts + duration.value(gain * secPerWin(), 's'));
+    }
+
+    // ランキング：誰でも読める／Googleでログインした本人が自分の行だけ書ける
+    match /ranking/{uid} {
+      allow read: if true;
+      allow create: if isGoogleUser(uid) && validRow(request.resource.data) && createOk(request.resource.data);
+      allow update: if isGoogleUser(uid) && validRow(request.resource.data)
+        && stepOk(request.resource.data, resource.data);
+      allow delete: if false;   // 削除はオーナーがFirebaseコンソールから行う
+    }
+
+    // 管理者：admins/<ユーザーID> の文書がある人（Firebaseコンソールで手で作る）
+    function isAdmin() {
+      return request.auth != null && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+    match /admins/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;   // 自分が管理者かどうかだけ確かめられる
+      allow list, write: if false;
+    }
+
+    // 良問への推薦：recos/<問題ID>/votes/<ユーザーID>。Googleでログインした本人が1問1票だけ入れる／取り消せる（管理者は消せる）
+    match /recos/{pid}/votes/{uid} {
+      allow create: if isGoogleUser(uid) && pid.matches('^q3-[A-Za-z0-9_-]{4,160}$')
+        && request.resource.data.keys().hasOnly(['ts']) && request.resource.data.ts == request.time;
+      allow delete: if isGoogleUser(uid) || isAdmin();   // 管理者は、良問集に入れなかった推薦を消せる
+      allow update: if false;
+    }
+    // 良問集の中身：ryomon/list の items（{ id, title, note } の並び）。誰でも読める／書き換えは管理者だけ
+    match /ryomon/{doc} {
+      allow read: if true;
+      allow create, update: if isAdmin() && doc == 'list'
+        && request.resource.data.keys().hasOnly(['items', 'ts'])
+        && request.resource.data.items is list && request.resource.data.items.size() <= 500
+        && request.resource.data.ts == request.time;
+      allow delete: if false;
+    }
+    // シリアルNo.（称号の到達順の番号）
+    // serials/<称号ID> の n が発行済みの数、serials/<称号ID>/holders/<ユーザーID> の no がその人の番号。
+    // 番号をもらえるのは、Googleでログインした本人で、ランキングの記録（どれかのモード）が称号の条件に届いている人だけ。
+    // 1人1回だけで、「数を1増やす」と「その番号の持ち主を作る」を同じトランザクションで行う（番号の重複・飛びを防ぐ）
+    function serialNeed(tid) { return tid == 't1000' ? 1000 : 100000; }
+    function reachedRank(uid, n) {
+      let r = get(/databases/$(database)/documents/ranking/$(uid)).data;
+      return r.basic >= n || r.fdn >= n || r.read >= n;
+    }
+    function holderPath(tid) { return /databases/$(database)/documents/serials/$(tid)/holders/$(request.auth.uid); }
+    function newHolder(tid, n) {
+      return request.auth != null && !exists(holderPath(tid)) && existsAfter(holderPath(tid)) && getAfter(holderPath(tid)).data.no == n;
+    }
+    match /serials/{tid} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if request.resource.data.keys().hasOnly(['n']) && request.resource.data.n == 1 && newHolder(tid, 1);
+      allow update: if request.resource.data.keys().hasOnly(['n']) && request.resource.data.n == resource.data.n + 1
+        && newHolder(tid, request.resource.data.n);
+      allow delete: if false;
+      match /holders/{uid} {
+        allow get: if true;
+        allow list: if false;
+        allow create: if isGoogleUser(uid) && reachedRank(uid, serialNeed(tid))
+          && request.resource.data.keys().hasOnly(['no', 'ts']) && request.resource.data.keys().hasAll(['no', 'ts'])
+          && request.resource.data.ts == request.time
+          && request.resource.data.no == getAfter(/databases/$(database)/documents/serials/$(tid)).data.n;
+        allow update, delete: if false;   // 番号の取り消しはオーナーがFirebaseコンソールから行う
+      }
+    }
+
+    // 推薦の一覧（全問題の票をまとめて読む）は管理者だけ
+    match /{path=**}/votes/{uid} {
+      allow read: if isAdmin();
+    }
+
+    // ==== 殴り王（BEATKING）のランキング ここから ====
+    // 殴り算とは別のコレクション naguri_ranking。殴り算の ranking などには関係しない
+    // 調整できる値（殴り王の rank.js の LIMIT と合わせる）
+    function nkCreateCap() { return 30; }
+    function nkStepCap() { return 10; }
+    function nkSecPerWin() { return 5; }
+    function nkValidRow(d) {
+      return d.keys().hasOnly(['name', 'best', 'bestAt', 'ts'])
+        && d.keys().hasAll(['name', 'best', 'bestAt', 'ts'])
+        && d.name is string && d.name.size() <= 16
+        && d.best is int && d.best >= 0 && d.best <= 9999
+        && validDate(d, 'bestAt')
+        && d.ts == request.time;
+    }
+    // 記録は下げられない／1回に伸ばせるのは nkStepCap まで／伸ばした分だけ時間がたっていること
+    function nkStepOk(n, o) {
+      return n.best >= o.best && n.best - o.best <= nkStepCap()
+        && (n.best == o.best || !('ts' in o) || request.time >= o.ts + duration.value((n.best - o.best) * nkSecPerWin(), 's'));
+    }
+    match /naguri_ranking/{uid} {
+      allow read: if true;
+      allow create: if isGoogleUser(uid) && nkValidRow(request.resource.data) && request.resource.data.best <= nkCreateCap();
+      allow update: if isGoogleUser(uid) && nkValidRow(request.resource.data) && nkStepOk(request.resource.data, resource.data);
+      allow delete: if false;   // 削除はオーナーがFirebaseコンソールから行う
+    }
+    // ==== 殴り王 ここまで ====
+  }
+}

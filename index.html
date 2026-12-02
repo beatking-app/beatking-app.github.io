@@ -1,0 +1,1404 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta property="og:url" content="https://beatking-app.github.io/">
+<meta name="theme-color" content="#14161f">
+<meta name="description" content="遊戯王の「このターンで相手のライフを0にせよ」パズル。流れてくる盤面を削り切って、連続クリア数を競う。">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="殴り王（BEATKING）">
+<meta property="og:title" content="殴り王（BEATKING）｜LETHAL QUIZ">
+<meta property="og:description" content="遊戯王の「このターンで相手のライフを0にせよ」パズル。流れてくる盤面を削り切って、連続クリア数を競う。">
+<script>
+window.__HOSTED = true;
+window.__RK_COLLECTION = 'naguri_ranking';   // 殴り算(ranking)と同じFirebaseプロジェクトでも混ざらないよう別コレクション
+window.__claudePromise = new Promise(r => { window.__setClaude = r; });
+</script>
+<script type="module">
+// 公開版のランキング保存先：Firebase（Firestore＋Googleログイン）。
+// アプリ本体(rank.js)は claude.ai 版と同じコードで、ここで window.claude.use('db'/'user') の中身を Firebase に差し替えている。
+// rank.js が使うのは collection(p).orderBy(f,dir).limit(n).get() と collection(p).doc(id).get()/set() だけ。
+const SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
+let cfg = null;
+try { cfg = (await import('./config.js')).default; } catch (e) { cfg = null; }
+if (!cfg || !cfg.apiKey) {
+  window.__setClaude(null);
+} else {
+  let boot = null;
+  // Firebase は「ランキング」を開くか自己ベストを更新したときに初めて読み込む
+  const start = () => boot || (boot = (async () => {
+    const [appm, authm, fs] = await Promise.all([import(SDK + 'firebase-app.js'), import(SDK + 'firebase-auth.js'), import(SDK + 'firebase-firestore.js')]);
+    const app = appm.initializeApp(cfg);
+    const auth = authm.getAuth(app);
+    await new Promise(res => { const u = authm.onAuthStateChanged(auth, () => { u(); res(); }); });   // 前回のログイン状態を復元
+    return { auth, authm, db: fs.getFirestore(app), fs };
+  })());
+  const toErr = e => ({ code: e && (e.code === 'unavailable' || e.code === 'permission-denied') ? e.code : 'invalid_argument', message: String(e && e.message || e) });
+  window.__auth = {
+    async signIn() {
+      const b = await start();
+      const p = new b.authm.GoogleAuthProvider();
+      p.setCustomParameters({ prompt: 'select_account' });
+      return (await b.authm.signInWithPopup(b.auth, p)).user;
+    },
+    async signOut() { const b = await start(); await b.authm.signOut(b.auth); },
+    async current() { const b = await start(); const u = b.auth.currentUser; return u ? { uid: u.uid, name: u.displayName || '' } : null; },
+  };
+  const snap = d => ({ id: d.id, exists: d.exists(), data: () => d.data() });
+  window.__setClaude({
+    use: async (name) => {
+      let b;
+      try { b = await start(); } catch (e) { return null; }
+      const { auth, db, fs } = b;
+      const uidNow = () => (auth.currentUser ? auth.currentUser.uid : null);
+      if (name === 'user') return { id: async () => uidNow(), can: async () => !!uidNow() };
+      if (name !== 'db') return null;
+      const query = (path, ord, lim) => ({
+        orderBy: (f, dir) => query(path, [f, dir || 'asc'], lim),
+        limit: n => query(path, ord, n),
+        get: async () => {
+          const c = [];
+          if (ord) c.push(fs.orderBy(ord[0], ord[1]));
+          if (lim) c.push(fs.limit(lim));
+          try { const s = await fs.getDocs(fs.query(fs.collection(db, path), ...c)); return { docs: s.docs.map(snap) }; }
+          catch (e) { throw toErr(e); }
+        },
+        doc: id => ({
+          get: async () => { try { return snap(await fs.getDoc(fs.doc(db, path, id))); } catch (e) { throw toErr(e); } },
+          // 書き込み時刻はサーバーが付ける（ルールで「前回からの経過時間」を確かめるため）
+          set: async data => { try { await fs.setDoc(fs.doc(db, path, id), Object.assign({}, data, { ts: fs.serverTimestamp() })); } catch (e) { throw toErr(e); } },
+        }),
+      });
+      return { collection: path => query(path) };
+    },
+  });
+}
+</script>
+
+</head><body>
+<title>殴り王（BEATKING）｜LETHAL QUIZ</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&family=Chakra+Petch:wght@700&family=Space+Grotesk:wght@500&family=Noto+Serif+JP:wght@900&display=swap" rel="stylesheet">
+<style>
+/* VOICE  殴り算(MTG版)の兄弟アプリ。落ち着いた夜の卓で、計算に集中する
+   COLOUR 殴り算と同じ紺の地・パネル、金=操作と選択、橙=ロゴの差し色、赤=相手、青=自分
+          カードの色だけは遊戯王らしく(モンスター=橙褐、魔法=青緑、融合=紫)
+   TYPE   M PLUS Rounded 1c(殴り算と同じ)。数字も同じ書体の800 */
+:root{color-scheme:dark;--bg:#14161f;--panel:#1d2130;--panel2:#252a3d;--line:#33394f;--ink:#eef0f7;--mut:#9aa1b9;--me:#4fa3ff;--op:#ff6b6b;--gold:#ffc94d;--accent:#ff6b2c;--ok:#3ddc97;--warn:#ffb340;--sel:var(--gold);--red:var(--op)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg);color:var(--ink);font:500 16px/1.6 "M PLUS Rounded 1c",system-ui,sans-serif;overflow-x:clip;margin:0}
+.band{padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+header{padding-block:22px 12px;display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between;max-width:1240px;margin:auto}
+h1{margin:0}
+@font-face{font-family:'DramaticMincho';src:url(data:font/woff2;base64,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) format('woff2');font-display:swap}
+.logo{display:flex;align-items:center;gap:clamp(10px,2vw,16px);text-decoration:none;color:#fff}
+.logo-emblem{width:clamp(52px,9vw,72px);height:auto;flex:none;overflow:visible}
+.logo-text{display:flex;flex-direction:column;gap:4px}
+.logo-ja{position:relative;font-size:clamp(36px,6.4vw,52px);width:3.1em;height:1em;line-height:1;font-family:'DramaticMincho',serif;font-weight:400;white-space:nowrap}
+.logo-ja>span{position:absolute;left:0;top:0;width:3.1em;height:1em}
+.logo-ja .l{clip-path:polygon(0 0,2em 0,1em 100%,0 100%)}
+.logo-ja .r{clip-path:polygon(2em 0,100% 0,100% 100%,1em 100%);transform:translate(.054em,-.054em)}
+.logo-ja .ou{font-family:'Noto Serif JP',serif;font-weight:900;display:inline-block;transform:skewY(-8deg)}
+.logo-ja .cut{position:absolute;left:.73em;top:.485em;width:1.615em;height:max(2px,.031em);background:var(--accent);transform:rotate(-45deg)}
+.logo-en{font:700 clamp(17px,2.9vw,23px)/1 'Chakra Petch',sans-serif;letter-spacing:.03em}
+.logo-en b{color:var(--accent);font-weight:700}
+.logo-tag{font:500 clamp(9px,1.3vw,11px)/1 'Space Grotesk',sans-serif;letter-spacing:.34em;color:var(--mut)}
+.hgroup{display:flex;flex-direction:column;gap:10px}
+header p{margin:4px 0 0;color:var(--mut);font-weight:700}
+.hside{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-left:auto}
+.hside .btn{font-size:14px}
+.game{display:grid;gap:20px;max-width:1240px;margin:auto;padding-block:8px 40px}
+@media(min-width:900px){.game{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);align-items:start}.panel{position:sticky;top:12px}}
+.board{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px clamp(10px,2vw,20px);display:grid;gap:10px}
+.lp{display:flex;align-items:center;gap:14px;border-radius:12px;padding:8px 12px;border:2px solid transparent;cursor:default}
+.mylp{font-weight:700}
+.mylp b{font:800 18px "M PLUS Rounded 1c",sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
+.gzone{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.card.gv{width:clamp(56px,12vw,76px);filter:saturate(.45);font-size:12px}
+.card.gv .art{display:none}
+.card.gv .st{font-size:11px;flex-direction:column;gap:2px}
+.card .st{flex-wrap:wrap}
+.card.gv.tgt{filter:none}
+.eqs{color:#ffe27a}
+.card.ex{background:linear-gradient(160deg,#8d5bb5,#4f2d6e)}
+.own{display:block;font-weight:700;font-size:10px;color:#ffe9a8}
+.lp .lbl{font-size:14px;font-weight:800;color:var(--op);white-space:nowrap}
+.lp .num{font:800 clamp(40px,7vw,60px)/1 "M PLUS Rounded 1c",sans-serif;color:var(--op);font-variant-numeric:tabular-nums;letter-spacing:-.02em;transition:color .3s}
+.lp .bar{flex:1;height:10px;background:#0e1018;border-radius:5px;overflow:hidden}
+.lp .bar i{display:block;height:100%;background:var(--op);transition:width .4s}
+.zone{display:flex;gap:clamp(6px,1.4vw,14px);justify-content:center;flex-wrap:wrap;min-height:clamp(96px,24vw,160px);align-items:center;padding:8px 6px;border-radius:12px;background:repeating-linear-gradient(90deg,transparent 0 calc(20% - 1px),#ffffff0d calc(20% - 1px) 20%),#ffffff05}
+.zone.opz{border-top:3px solid var(--op)}
+.zone.mez{border-bottom:3px solid var(--me)}
+.zl{font-size:13px;font-weight:700;color:var(--mut);display:flex;justify-content:space-between;gap:8px}
+.zl.op>span:first-child{color:var(--op);font-weight:800}
+.zl.me>span:first-child{color:var(--me);font-weight:800}
+.mid{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;border-block:1px dashed var(--line);padding-block:8px}
+.phase{display:flex;gap:6px;font-size:13px;font-weight:700}
+.phase span{padding:4px 10px;border-radius:999px;border:1px solid var(--line);color:var(--mut);background:var(--panel2)}
+.phase span.on{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:800}
+.btn{font:inherit;font-size:15px;font-weight:800;border-radius:12px;border:1px solid var(--gold);background:var(--gold);color:#222;padding:8px 18px;min-height:44px;cursor:pointer}
+.btn.ghost{background:var(--panel2);color:var(--ink);border-color:var(--line);font-weight:700}
+.btn:disabled{opacity:.35;cursor:default}
+.btn:not(:disabled):hover{filter:brightness(1.08)}
+.card{width:clamp(64px,17vw,108px);aspect-ratio:5/7;border-radius:10px;padding:5px;display:flex;flex-direction:column;gap:3px;cursor:pointer;position:relative;border:2px solid #ffffff1f;transition:transform .15s,box-shadow .15s;font-size:13px;line-height:1.2;text-align:left;color:#fff;font-family:inherit;box-shadow:0 2px 6px #0006}
+.card.mon{background:linear-gradient(160deg,#d08a35,#7f4c16)}
+.card.spl{background:linear-gradient(160deg,#21a08f,#0f4f47)}
+.card .nm{font-weight:800;font-size:clamp(11px,1.6vw,14px);word-break:keep-all;overflow-wrap:anywhere;text-shadow:0 1px 0 #0006}
+.card .art{flex:1;border-radius:6px;background:#00000038;display:grid;place-items:center;font:700 clamp(10px,1.5vw,12px)/1.25 "M PLUS Rounded 1c",sans-serif;color:#fff;text-align:center;padding:2px}
+.card .st{font:800 clamp(12px,1.9vw,16px)/1 "M PLUS Rounded 1c",sans-serif;display:flex;justify-content:space-between;gap:2px 4px;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
+.card .st small{font-size:.75em;color:#ffe9a8}
+.card .up{color:#ffe27a}
+.card.def{aspect-ratio:7/5;width:clamp(86px,22vw,140px)}
+.card.def .st b:last-child{color:#ffe27a}
+.card.spent{filter:saturate(.3) brightness(.7)}
+.card.pick{border-color:var(--gold);transform:translateY(-6px);box-shadow:0 6px 18px #ffc94d59}
+.tgt{outline:3px dashed var(--gold);outline-offset:3px;animation:pulse 1s infinite alternate}
+.lp.tgt{border-color:var(--gold);outline:none;cursor:pointer}
+@keyframes pulse{to{outline-offset:6px}}
+@media(prefers-reduced-motion:reduce){.tgt{animation:none}.card{transition:none}}
+.empty{color:var(--mut);font-size:14px}
+.win{position:absolute;inset:0;border-radius:16px;background:#14161fe8;display:grid;place-items:center;text-align:center;padding:20px}
+.win h2{font:800 clamp(44px,9vw,80px)/1 "M PLUS Rounded 1c",sans-serif;color:var(--gold);margin:0}
+.win p{margin:8px 0 16px;font-size:18px;font-weight:700}
+.panel{display:grid;gap:12px}
+@media(max-width:899px){.panel{display:contents}}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+.box h2{font-size:21px;font-weight:800;margin:0;line-height:1.3}
+.lv{color:var(--gold);letter-spacing:2px;font-size:14px}
+.box p{margin:6px 0 0}
+.prompt{min-height:110px}
+.prompt .hd{font-weight:800}
+.prompt .tx{color:var(--mut);font-size:15px}
+.prompt .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.prompt .warn{color:var(--warn);font-weight:700}
+.status{font-weight:800}
+ol.log{margin:6px 0 0;padding-left:1.4em;font-size:14px;color:var(--mut);max-height:220px;overflow:auto}
+ol.log li.dm{color:var(--ink)}
+.ctrl{display:flex;gap:8px;flex-wrap:wrap}
+.sol{border-color:var(--gold)}
+.sol ol{margin:6px 0 0;padding-left:1.4em}
+.sol p{color:var(--mut)}
+.wait{padding:56px 8px;text-align:center;color:var(--mut);font-weight:700}
+.wait small{display:block;font-weight:500;margin-top:6px}
+.rules{max-width:1240px;margin:auto;padding-block:0 48px;color:var(--mut);font-size:14px}
+.rules h3{color:var(--ink);font-size:16px;font-weight:800;margin:0 0 6px}
+.rules ul{margin:0;padding-left:1.2em;columns:2 300px;column-gap:40px}
+</style>
+
+<header class="band">
+  <div class="hgroup">
+    <h1 class="logo" aria-label="殴り王 BEATKING LETHAL QUIZ">
+      <svg class="logo-emblem" viewBox="0 -20 220 240" aria-hidden="true"><path d="M110 14L188 40V108C188 158 152 188 110 206C68 188 32 158 32 108V40Z" fill="none" stroke="#FFFFFF" stroke-width="8" stroke-linejoin="round"/><path d="M78 22L74 -8L94 6L110 -14L126 6L146 -8L142 22Z" fill="#FFC94D" stroke="#14161f" stroke-width="4" stroke-linejoin="round" paint-order="stroke"/><circle cx="110" cy="70" r="15" fill="#FFFFFF"/><circle cx="110" cy="152" r="15" fill="#FFFFFF"/><g transform="rotate(-45 110 110)" stroke="#14161f" stroke-width="4" paint-order="stroke"><path d="M62 101H210L236 110L210 119H62Z" fill="#FF6B2C"/><rect x="48" y="80" width="13" height="60" rx="3" fill="#FFFFFF"/><rect x="18" y="104" width="31" height="12" rx="3" fill="#FFFFFF"/><circle cx="12" cy="110" r="9" fill="#FFFFFF"/></g></svg>
+      <span class="logo-text" aria-hidden="true">
+        <span class="logo-ja"><span class="l">殴り<span class="ou">王</span></span><span class="r">殴り<span class="ou">王</span></span><i class="cut"></i></span>
+        <span class="logo-en"><b>BEAT</b>KING</span>
+        <span class="logo-tag">LETHAL QUIZ</span>
+      </span>
+    </h1>
+    <p>このターンで相手のライフを0にせよ。</p>
+  </div>
+  <div class="hside"><span id="rkBadge"></span><button class="btn ghost" id="rkOpen" hidden>🏆 ランキング</button></div>
+</header>
+
+<main class="band game">
+  <section class="board" id="board" aria-label="盤面"></section>
+  <aside class="panel">
+        <div class="box prompt" id="prompt" aria-live="polite"></div>
+    <div class="box"><div class="status" id="status"></div><ol class="log" id="log"></ol>
+      <div class="ctrl" style="margin-top:12px"><button class="btn ghost" id="undo">一手戻す</button><button class="btn ghost" id="reset">最初から</button><button class="btn ghost" id="ans">答えを見る</button><button class="btn ghost" id="skip">とばす</button></div></div>
+    <div class="box sol" id="sol" hidden></div>
+  </aside>
+</main>
+
+<section class="band rules">
+  <h3>この試作のルール(簡略版)</h3>
+  <ul>
+    <li>カードの効果は問題に関わる部分だけを要約。自分のターン、メインフェイズ1から。自分のLPも0にしてはいけない。相手は何もしてこない(伏せカード・手札誘発なし)。</li>
+    <li>通常召喚はターンに1回。リリースが必要なモンスターは自分の場から1体リリース。</li>
+    <li>通常魔法・装備魔法はメインフェイズのみ。速攻魔法はバトルフェイズ中も使える。</li>
+    <li>バトルフェイズの後にメインフェイズ2がある(エンドフェイズは省略)。</li>
+    <li>攻撃表示同士は攻撃力の差がダメージ。守備表示への攻撃はダメージなし(貫通を除く)。</li>
+    <li>相手の場にモンスターがいなければ直接攻撃できる。</li>
+    <li>相手の裏側守備モンスターは、問題として中身を公開している。自分の裏側モンスターはメインフェイズに反転召喚でき、守備表示のモンスターは攻撃表示に変更できる(このターン召喚したものを除く)。</li>
+  </ul>
+</section>
+
+<script>
+// 殴り王のランキング(殴り算と同じ方式)
+// スコア: 流れてきた問題を、戻す・最初から・答えを見る・飛ばすをせずに続けてクリアした数(最高連続クリア)
+// 保存先: window.claude.use('db' / 'user')。claude.ai版はArtifactの共有データ、公開版は hosted_head.html のFirebaseシムが同じ形で差し込む
+// アプリ側から呼ぶもの(どれも window.RK?.xxx() で):
+//   RK.onPuzzle(id)   新しい問題を出したとき(同じidをもう一度渡しても何もしない=再読み込みで再開)
+//   RK.onClear()      相手LPを0にしたとき
+//   RK.onFail(why)    戻す・最初から・答えを見る・行き詰まり(why は表示用の短い文字列。省略可)
+//   RK.open()         ランキングを開く
+//   RK.badgeHTML()    「連続 3 / 自己ベスト 7」の小さな表示(HTML文字列)
+window.RK = (() => {
+  const LS = 'nk_rank_v1', NAME = 'nk_name';
+  const COL = window.__RK_COLLECTION || 'ranking';
+  const TOP = 20, TTL = 10 * 60 * 1000;   // 上位TOP人だけ読む。読んだ一覧は端末にも保存し、TTLのあいだは再読み込みしても読み直さない
+  const LOGIN = 'nk_login';                 // 公開版でログインしたことがあるか(無ければ記録更新でFirebaseを読み込まない)
+  const LIMIT = { create: 30, step: 10, sec: 5 };   // firestore.rules と合わせる(公開版だけ効く)
+  const HOSTED = !!window.__HOSTED;
+  const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const ls = {
+    get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+  };
+  const today = () => { const d = new Date(); return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`; };
+
+  // ---- 連続記録(端末に保存) ----
+  const st = Object.assign({ streak: 0, best: 0, bestAt: '', cur: null, curState: null }, ls.get(LS, {}));
+  let name = ls.get(NAME, '');
+  const save = () => ls.set(LS, st);
+  const listeners = new Set();
+  const changed = () => { save(); listeners.forEach(f => { try { f(); } catch (e) {} }); if (rk.open) paint(); };
+
+  function onPuzzle(id) {
+    id = String(id);
+    if (st.cur === id) return;
+    if (st.cur && st.curState === 'play' && st.streak > 0) { st.streak = 0; toast('解かずに次へ進んだので、連続クリアが途切れました'); }
+    st.cur = id; st.curState = 'play';
+    changed();
+  }
+  function onClear() {
+    if (st.curState !== 'play') return;
+    st.curState = 'done'; st.streak++;
+    if (st.streak > st.best) { st.best = st.streak; st.bestAt = today(); changed(); push(); }
+    else changed();
+  }
+  function onFail(why) {
+    if (st.curState !== 'play') return;
+    st.curState = 'fail';
+    if (st.streak > 0) toast(`${why ? why + 'ので、' : ''}連続クリアが途切れました(${st.streak}問)`);
+    st.streak = 0;
+    changed();
+  }
+  const badgeHTML = () => `<span class="rk-badge">連続 <b>${st.streak}</b><small> / 自己ベスト ${st.best}</small></span>`;
+
+  // ---- ランキング(サーバー) ----
+  const rk = { open: false, state: 'init', db: null, user: null, uid: null, rows: [], at: 0, mine: null, blocked: false, needLogin: false, gname: '', writing: false, dirty: false, lastWrite: 0, retry: null };
+  let initP = null;
+  const ensure = () => initP || (initP = init());
+  async function init() {
+    let cl = window.claude;
+    if ((!cl || typeof cl.use !== 'function') && window.__claudePromise) cl = await window.__claudePromise;
+    if (!cl || typeof cl.use !== 'function') { rk.state = 'off'; return; }
+    try {
+      const [db, user] = await Promise.all([cl.use('db'), cl.use('user')]);
+      if (!db) { rk.state = 'off'; return; }
+      rk.db = db; rk.user = user;
+      if (user) {
+        try { rk.uid = await user.id(); } catch (e) { rk.uid = null; }
+        try { if ((await user.can('data.write')) === false) rk.blocked = true; } catch (e) {}
+      }
+      rk.needLogin = HOSTED && !rk.uid;
+      if (!rk.uid && !HOSTED) rk.blocked = true;
+      if (HOSTED && window.__auth) { try { const c = await window.__auth.current(); rk.gname = c ? c.name : ''; } catch (e) {} ls.set(LOGIN, !!rk.uid); }
+      if (rk.uid) {
+        try { const s = await rk.db.collection(COL).doc(rk.uid).get(); rk.mine = s.exists ? clean(s.id, s.data() || {}) : null; } catch (e) {}
+        // 別の端末で伸ばした記録があれば、自己ベストとして手元にも反映する
+        if (rk.mine && rk.mine.best > st.best) { st.best = rk.mine.best; st.bestAt = rk.mine.bestAt; changed(); }
+      }
+      rk.state = 'ready';
+    } catch (e) { rk.state = 'off'; }
+  }
+  const clean = (id, d) => ({ id, name: typeof d.name === 'string' ? d.name.slice(0, 16) : '', best: Math.max(0, Math.min(9999, Math.floor(Number(d.best)) || 0)), bestAt: typeof d.bestAt === 'string' ? d.bestAt.slice(0, 12) : '' });
+  const CK = 'nk_rk_' + COL;
+  async function loadList(force) {
+    if (!rk.db) return;
+    if (!force && !rk.at) {   // 端末に保存した一覧がまだ新しければ、それを使う
+      const c = ls.get(CK, null);
+      if (c && Array.isArray(c.rows) && Date.now() - c.at < TTL) { rk.rows = c.rows.map(r => clean(r.id, r)); rk.at = c.at; mergeMine(); paint(); return; }
+    }
+    if (!force && rk.at && Date.now() - rk.at < TTL) return;
+    rk.listing = true; paint();
+    try {
+      const s = await rk.db.collection(COL).orderBy('best', 'desc').limit(TOP).get();
+      rk.rows = s.docs.filter(d => d.exists).map(d => clean(d.id, d.data() || {})); rk.at = Date.now();
+      ls.set(CK, { at: rk.at, rows: rk.rows });
+      mergeMine();
+    } catch (e) { rk.listErr = true; }
+    rk.listing = false; paint();
+  }
+  // 自分の書き込みは読み直さず、手元の一覧に反映する
+  function mergeMine() {
+    if (!rk.mine) return;
+    const i = rk.rows.findIndex(r => r.id === rk.mine.id);
+    if (i >= 0) rk.rows[i] = rk.mine; else if (rk.mine.best > 0) rk.rows.push(rk.mine);
+  }
+  function later(sec) { clearTimeout(rk.retry); rk.retry = setTimeout(() => { rk.retry = null; push(); }, sec * 1000); }
+  // 自己ベストをランキングへ。記録は下げない。公開版はルールに合わせて少しずつ伸ばす
+  async function push() {
+    // 公開版でログインしたことがない人は、記録を更新してもFirebaseを読み込まない(ランキングを開いたときだけ)
+    if (HOSTED && !initP && !ls.get(LOGIN, false)) return;
+    await ensure();
+    if (!rk.db || !rk.uid || rk.blocked || rk.state !== 'ready') return;
+    if (rk.writing) { rk.dirty = true; return; }
+    const remote = rk.mine ? rk.mine.best : 0;
+    const cap = HOSTED ? (rk.mine ? remote + LIMIT.step : LIMIT.create) : Infinity;
+    const best = Math.max(remote, Math.min(st.best, cap));
+    const nm = name.slice(0, 16);
+    if (rk.mine && best === remote && nm === rk.mine.name) return;
+    if (!rk.mine && best === 0) return;
+    const gain = best - remote;
+    const wait = rk.lastWrite + gain * LIMIT.sec * 1000 + 1000 - Date.now();
+    if (HOSTED && gain > 0 && wait > 0) return later(wait / 1000);
+    const body = { name: nm, best, bestAt: best > remote ? st.bestAt || today() : (rk.mine && rk.mine.bestAt) || '' };
+    rk.writing = true;
+    try {
+      await rk.db.collection(COL).doc(rk.uid).set(body);
+      rk.mine = clean(rk.uid, body); rk.lastWrite = Date.now(); rk.denied = 0;
+      mergeMine(); if (rk.at) ls.set(CK, { at: rk.at, rows: rk.rows });
+      if (best < st.best) later(LIMIT.step * LIMIT.sec + 2);
+    } catch (e) {
+      const c = e && e.code;
+      if (c === 'unavailable') later(2);
+      else if (c === 'permission-denied' && HOSTED && (rk.denied = (rk.denied || 0) + 1) < 4) later(Math.max(gain, 1) * LIMIT.sec + 2);
+      else rk.blocked = true;
+    }
+    rk.writing = false;
+    if (rk.dirty) { rk.dirty = false; push(); }
+    paint();
+  }
+
+  // ---- 画面 ----
+  let css = false;
+  function mount() {
+    if (css) return; css = true;
+    const s = document.createElement('style');
+    s.textContent = `
+.rk-badge{font-weight:700;color:var(--mut,#9aa1b9);font-variant-numeric:tabular-nums}.rk-badge b{color:var(--gold,#ffc94d);font-size:1.15em}
+.rk-modal{position:fixed;inset:0;z-index:50;background:rgba(5,7,12,.6);display:none;align-items:flex-end;justify-content:center}
+.rk-modal.show{display:flex}
+.rk-sheet{background:var(--panel,#1d2130);color:var(--ink,#eef0f7);border-top:3px solid var(--gold,#ffc94d);border-radius:16px 16px 0 0;width:min(560px,100%);max-height:88vh;overflow:auto;padding:18px max(16px,env(safe-area-inset-left,0px)) calc(18px + env(safe-area-inset-bottom,0px))}
+.rk-sheet h2{margin:0 0 4px;font-size:20px}
+.rk-sub{color:var(--mut,#9aa1b9);font-size:13px;margin:0 0 12px}
+.rk-st{color:var(--mut,#9aa1b9);font-size:14px;padding:10px 0}.rk-st.warn{color:var(--warn,#ffb340)}
+ol.rk-list{list-style:none;margin:0;padding:0}
+ol.rk-list li{display:flex;align-items:center;gap:10px;padding:8px 6px;border-bottom:1px solid var(--line,#33394f)}
+ol.rk-list li.me{background:var(--panel2,#252a3d);border-radius:8px}
+ol.rk-list .n{width:2em;text-align:right;font-weight:800;color:var(--mut,#9aa1b9);font-variant-numeric:tabular-nums}
+ol.rk-list li:nth-child(-n+3) .n{color:var(--gold,#ffc94d)}
+ol.rk-list .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ol.rk-list .nm small{display:block;color:var(--mut,#9aa1b9);font-size:12px}
+ol.rk-list .v{font:800 20px "M PLUS Rounded 1c",sans-serif;font-variant-numeric:tabular-nums}.rk-list .v small{font-size:12px;color:var(--mut,#9aa1b9);margin-left:2px}
+.rk-me{margin:14px 0 8px;padding:10px 12px;background:var(--panel2,#252a3d);border-radius:10px;font-size:14px}
+.rk-me b{color:var(--gold,#ffc94d);font-size:18px}
+.rk-name{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:14px}
+.rk-name input{flex:1;min-width:10em;font:inherit;background:var(--bg,#14161f);color:var(--ink,#eef0f7);border:1px solid var(--line,#33394f);border-radius:8px;padding:8px 10px;min-height:40px}
+.rk-btn{font:inherit;font-weight:800;border-radius:10px;padding:8px 14px;min-height:40px;cursor:pointer;background:var(--gold,#ffc94d);color:#222;border:1px solid var(--gold,#ffc94d)}
+.rk-btn.ghost{background:transparent;color:var(--ink,#eef0f7);border-color:var(--line,#33394f)}
+.rk-link{background:none;border:0;color:var(--mut,#9aa1b9);text-decoration:underline;cursor:pointer;font:inherit;font-size:13px;margin-left:6px}
+.rk-hint{color:var(--mut,#9aa1b9);font-size:12px;margin:12px 0}
+.rk-close{width:100%;margin-top:6px}
+.rk-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:60;background:var(--panel2,#252a3d);color:var(--ink,#eef0f7);border:1px solid var(--line,#33394f);border-radius:10px;padding:10px 14px;font-size:14px;max-width:calc(100% - 32px);box-shadow:0 6px 24px rgba(0,0,0,.4)}`;
+    document.head.appendChild(s);
+    const m = document.createElement('div');
+    m.className = 'rk-modal'; m.id = 'rkModal';
+    m.innerHTML = '<div class="rk-sheet" role="dialog" aria-modal="true" aria-label="ランキング" id="rkSheet"></div>';
+    m.addEventListener('click', e => { if (e.target === m) close(); });
+    document.body.appendChild(m);
+  }
+  let toastT = null;
+  function toast(msg) {
+    mount();
+    let t = document.getElementById('rkToast');
+    if (!t) { t = document.createElement('div'); t.className = 'rk-toast'; t.id = 'rkToast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
+    t.textContent = msg; t.hidden = false;
+    clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 3200);
+  }
+  function listHTML() {
+    if (rk.state === 'init') return '<div class="rk-st">読み込み中…</div>';
+    if (rk.state === 'off') return HOSTED ? '<div class="rk-st warn">ランキングに接続できません。通信状況を確認して、ページを再読み込みしてください。</div>'
+      : '<div class="rk-st warn">ランキングに接続できません。claude.aiにサインインした状態で、共有されたこのアプリを開くと表示されます。</div>';
+    if (rk.listing && !rk.at) return '<div class="rk-st">読み込み中…</div>';
+    if (rk.listErr && !rk.at) return '<div class="rk-st warn">ランキングを読み込めませんでした。少し待ってから開き直してください。</div>';
+    const rows = rk.rows.filter(r => r.best > 0).sort((a, b) => b.best - a.best || (a.bestAt || '').localeCompare(b.bestAt || '')).slice(0, TOP);
+    if (!rows.length) return '<div class="rk-st">まだ記録がありません。最初の1人になろう!</div>';
+    let rank = 0, prev = null;
+    return '<ol class="rk-list">' + rows.map((r, i) => {
+      if (r.best !== prev) { rank = i + 1; prev = r.best; }
+      const me = r.id === rk.uid;
+      return `<li class="${me ? 'me' : ''}"><span class="n">${rank}</span><span class="nm">${esc(r.name || 'プレイヤー')}${me ? '(あなた)' : ''}<small>${esc(r.bestAt || '')}</small></span><span class="v">${r.best}<small>連続</small></span></li>`;
+    }).join('') + '</ol>';
+  }
+  function sheetHTML() {
+    const note = HOSTED && rk.needLogin && rk.state !== 'off'
+      ? `<div style="margin-top:12px"><button class="rk-btn" id="rkLogin">Googleでログインしてランキングに参加</button>
+         <div class="rk-hint">見るだけならログイン不要です。ログインすると自己ベストが自動で登録され、別の端末でも同じ記録で続けられます(Googleの名前やメールアドレスは公開されず、表示されるのはプレイヤー名だけです)。Xなどのアプリ内ブラウザではログインできないことがあります。その場合はSafariやChromeで開いてください。</div></div>`
+      : rk.blocked && rk.state === 'ready'
+      ? (HOSTED ? '<div class="rk-st warn">記録をランキングに登録できませんでした。ページを再読み込みしてもう一度お試しください。</div>'
+        : '<div class="rk-st warn">このアカウントは閲覧のみの権限のため、記録をランキングに登録できません(参加するには、アプリのオーナーから招待してもらう必要があります)。</div>')
+      : '';
+    return `<h2>🏆 ランキング</h2>
+      <p class="rk-sub">最高連続クリア数。戻す・最初から・答えを見る・解かずに次へ、をすると連続が途切れます。</p>
+      <div id="rkList">${listHTML()}</div>
+      <div class="rk-me">あなた:現在の連続 <b>${st.streak}</b> 問 ・ 自己ベスト <b>${st.best}</b> 問${st.bestAt ? `<small style="color:var(--mut,#9aa1b9)">(${esc(st.bestAt)})</small>` : ''}</div>
+      <div class="rk-name"><label for="rkName">プレイヤー名</label><input id="rkName" maxlength="16" placeholder="ランキングに表示する名前" value="${esc(name)}"><button class="rk-btn" id="rkSave">登録</button></div>
+      ${note}
+      ${HOSTED && rk.uid ? `<div class="rk-st">ログイン中${rk.gname ? ':' + esc(rk.gname) + '(あなたにだけ表示)' : ''}<button class="rk-link" id="rkLogout">ログアウト</button></div>` : ''}
+      <button class="rk-btn ghost rk-close" id="rkClose">閉じる</button>`;
+  }
+  function paint() {
+    if (!rk.open) return;
+    const sh = document.getElementById('rkSheet'); if (!sh) return;
+    const a = document.activeElement, keep = a && a.id === 'rkName' ? { v: a.value, s: a.selectionStart } : null;
+    sh.innerHTML = sheetHTML();
+    if (keep) { const i = document.getElementById('rkName'); i.value = keep.v; i.focus(); try { i.setSelectionRange(keep.s, keep.s); } catch (e) {} }
+    bind();
+  }
+  function bind() {
+    const on = (id, f) => { const el = document.getElementById(id); if (el) el.onclick = f; };
+    on('rkClose', close);
+    on('rkSave', async () => {
+      name = document.getElementById('rkName').value.trim().slice(0, 16); ls.set(NAME, name);
+      if (HOSTED && rk.needLogin) return toast('名前を保存しました。Googleでログインするとランキングに載ります');
+      await push(); toast(rk.blocked ? '名前を保存しました(ランキングには登録できません)' : st.best > 0 ? 'ランキングに登録しました' : '名前を保存しました。1問クリアするとランキングに載ります');
+      paint();
+    });
+    on('rkLogin', async () => {
+      try { await window.__auth.signIn(); }
+      catch (e) {
+        const c = (e && e.code) || '';
+        return toast(c === 'auth/popup-closed-by-user' || c === 'auth/cancelled-popup-request' ? 'ログインをキャンセルしました'
+          : c === 'auth/popup-blocked' ? 'ポップアップがブロックされました。許可してからもう一度押してください'
+          : 'ログインできませんでした。SafariやChromeで開いてお試しください');
+      }
+      ls.set(LOGIN, true);
+      await restart(); toast('ログインしました'); push(); loadList(true);
+    });
+    on('rkLogout', async () => { try { await window.__auth.signOut(); } catch (e) {} ls.set(LOGIN, false); await restart(); toast('ログアウトしました'); });
+  }
+  async function restart() {
+    Object.assign(rk, { state: 'init', uid: null, mine: null, blocked: false, needLogin: false, gname: '', db: null, user: null });
+    initP = null; paint();
+    await ensure(); paint();
+  }
+  function open() {
+    mount(); rk.open = true;
+    document.getElementById('rkModal').classList.add('show');
+    paint();
+    ensure().then(() => { paint(); loadList(); push(); });
+  }
+  function close() { rk.open = false; const m = document.getElementById('rkModal'); if (m) m.classList.remove('show'); }
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && rk.open) close(); });
+  // 起動時には何も読まない。サーバーに触るのは「ランキングを開いたとき」と「自己ベストを更新したとき」だけ
+
+  return {
+    onPuzzle, onClear, onFail, open, close, badgeHTML,
+    get streak() { return st.streak; }, get best() { return st.best; },
+    subscribe(f) { listeners.add(f); return () => listeners.delete(f); },
+    _st: st, _rk: rk,
+  };
+})();
+
+</script>
+<script>
+{
+const TR={pierce:'貫通',twice:'2回攻撃',direct:'直接攻撃',wall:'戦闘で破壊されない',reflect:'戦闘ダメージ反射',fragile:'対象で破壊',flipup:'攻撃されると攻撃表示に',envoy:'除外 or 連続攻撃',cannon:'リリースで500',ddl:'戦闘後に除外',ox:'獣・獣戦士・鳥獣に貫通',bmg:'墓地のBM1体につき+300',token:'トークン',marsh:'裏側で攻撃されると攻撃側に1000',bsg:'裏側の時、対象にする魔法を無効',flip:'リバース'};
+const EQN={mega:'巨大化',unite:'団結の力',mage:'魔導師の力',axe:'デーモンの斧',burial:'早すぎた埋葬'};
+const clone=s=>JSON.parse(JSON.stringify(s));
+const has=(m,t)=>(m.traits||[]).includes(t);
+const mon=(m,owner)=>({...m,owner:m.owner||owner||'me',base:m.base??m.atk,traits:[...(m.traits||[])],bonus:0,att:0,eq:[],eqc:[]});
+const faceUp=s=>s.mine.filter(x=>x.pos!=='set').length;
+const isMain=s=>s.phase==='main'||s.phase==='main2';
+const OXT=['獣','獣戦士','鳥獣'];
+function atkOf(m,s){
+  if(!s||!m.eq)return m.atk+(m.bonus||0);
+  let a=m.atk;
+  if(m.eq.includes('mega'))a=s.my<s.lp?m.atk*2:s.my>s.lp?Math.floor(m.atk/2):m.atk;
+  a+=m.bonus;
+  if(has(m,'bmg'))a+=300*s.grave.filter(g=>g.name==='ブラック・マジシャン').length;
+  for(const e of m.eq){if(e==='axe')a+=1000;if(e==='unite')a+=800*faceUp(s);if(e==='mage')a+=500*s.mine.reduce((n,x)=>n+x.eq.length,0)}
+  return Math.max(0,a);
+}
+function init(p){return{lp:p.lp,start:p.lp,my:p.my||8000,phase:'main',summoned:false,anySum:false,noSum:false,mine:p.mine.map(m=>mon(m,'me')),opp:p.opp.map(o=>({...o,owner:'opp',base:o.atk,traits:[...(o.traits||[])]})),hand:p.hand.map(c=>({...c})),grave:(p.grave||[]).map(g=>({owner:'me',...g})),sg:(p.sgrave||[]).map(c=>({...c})),extra:(p.extra||[]).map(x=>({...x})),log:[]}}
+function combos(arr,k){if(!k)return[[]];const r=[];arr.forEach((x,i)=>combos(arr.slice(i+1),k-1).forEach(c=>r.push([x,...c])));return r}
+function fusionOpts(s,h){
+  const r=[];const c=s.hand[h];
+  for(const x of s.extra){
+    const need=x.mats;const nm=need[0];if(need.some(n=>n!==nm))continue;
+    const hs=s.hand.map((y,i)=>i!==h&&y.kind==='monster'&&y.name===nm?'h'+i:null).filter(Boolean);
+    const ms=s.mine.map((y,i)=>y.name===nm?'m'+i:null).filter(Boolean);
+    const seen=new Set();
+    for(let nh=0;nh<=Math.min(hs.length,need.length);nh++){const nf=need.length-nh;if(nf>ms.length)continue;
+      for(const fc of combos(ms,nf)){const mats=[...hs.slice(0,nh),...fc];const key=x.name+mats.join(',');if(seen.has(key))continue;seen.add(key);
+        r.push({t:'spell',h,mode:x.name+'|'+mats.join(','),label:x.name+'(手札'+nh+'・場'+nf+(nf?':'+fc.map(f=>s.mine[+f.slice(1)].att?'攻撃済':'').filter(Boolean).join(''):'')+')'})}}
+  }
+  return r;
+}
+const allIds=s=>[...s.opp.map((_,j)=>'o'+j),...s.mine.map((_,j)=>'m'+j)];
+function oppFlipOpts(s){
+  const f=s.pend.k,all=allIds(s),r=[];
+  if(!all.length)return[{t:'oflip'}];
+  if(f==='penguin'){r.push({t:'oflip'});all.forEach((x,j)=>{r.push({t:'oflip',tgt:x});all.forEach((y,k)=>{if(k>j)r.push({t:'oflip',tgt:x,tgt2:y})})})}
+  else all.forEach(x=>r.push({t:'oflip',tgt:x}));
+  return r;
+}
+function flipOpts(s,a){
+  const m=s.mine[a],f=m.flip,r=[];const base={t:'flip',a};
+  const all=allIds(s);
+  if(f==='penguin'){r.push({...base,tgt:'none'});all.forEach((x,j)=>{r.push({...base,tgt:x,tgt2:'none'});all.forEach((y,k)=>{if(k>j)r.push({...base,tgt:x,tgt2:y})})})}
+  else if(f==='mite'||f==='hane')all.forEach(x=>r.push({...base,tgt:x}));
+  else if(f==='holy'){if(s.sg.length)s.sg.forEach((_,j)=>r.push({...base,tgt:'s'+j}));else r.push(base)}
+  else r.push(base);
+  return r;
+}
+function legal(s){
+  const r=[];if(s.lp<=0||s.my<=0)return r;
+  if(s.pend)return oppFlipOpts(s);
+  const main=isMain(s),canSum=!s.noSum&&s.mine.length<5;
+  if(s.phase==='main')r.push({t:'phase'});
+  s.hand.forEach((c,h)=>{
+    if(c.kind==='monster'){
+      if(!main||!canSum)return;
+      if(c.ss==='cyber'&&s.opp.length&&!s.mine.length)r.push({t:'ss',h});
+      if(s.summoned||c.tribute===2)return;
+      if(!c.tribute)r.push({t:'summon',h});
+      else s.mine.forEach((m,j)=>{if(!has(m,'token'))r.push({t:'summon',h,rel:'m'+j})});
+      return;
+    }
+    if(c.sub!=='quick'&&!main)return;
+    const e=c.eff,O=f=>s.opp.forEach((o,j)=>{if(!f||f(o))r.push({t:'spell',h,tgt:'o'+j})}),M=f=>s.mine.forEach((m,j)=>{if(m.pos!=='set'&&(!f||f(m)))r.push({t:'spell',h,tgt:'m'+j})});
+    const up=o=>o.pos!=='set';
+    if(e==='destroyMax'||e==='destroyMin'){const C2=s.opp.filter(up);if(!C2.length)return;const v=C2.map(o=>o[c.stat]);const x=e==='destroyMax'?Math.max(...v):Math.min(...v);O(o=>up(o)&&o[c.stat]===x)}
+    else if(e==='pump'||e==='shrink'||e==='chalice'){M();O(up)}
+    else if(e==='equip'||e==='grant')M();
+    else if(e==='doubleType'){if(s.mine.some(m=>m.type===c.type))r.push({t:'spell',h})}
+    else if(e==='ec'){s.opp.forEach((o,j)=>{if(!up(o))return;r.push({t:'spell',h,mode:'pos',tgt:'o'+j});s.mine.forEach((_,k)=>r.push({t:'spell',h,mode:'steal',rel:'m'+k,tgt:'o'+j}))})}
+    else if(e==='reborn'){if(canSum)s.grave.forEach((_,j)=>r.push({t:'spell',h,tgt:'g'+j}))}
+    else if(e==='burial'){if(canSum&&s.my>800)s.grave.forEach((g,j)=>{if(g.owner==='me')r.push({t:'spell',h,tgt:'g'+j})})}
+    else if(e==='moon')O(up);
+    else if(e==='crush')O(o=>o.pos!=='atk');
+    else if(e==='blackhole'){if(s.opp.length||s.mine.length)r.push({t:'spell',h})}
+    else if(e==='burn')r.push({t:'spell',h});
+    else if(e==='goat'){if(!s.anySum&&s.mine.length<=1)r.push({t:'spell',h})}
+    else if(e==='fusion'){if(canSum)r.push(...fusionOpts(s,h))}
+  });
+  if(main)s.mine.forEach((m,a)=>{
+    if(m.justSum||m.posChanged||m.att)return;
+    if(m.pos==='def')r.push({t:'pos',a});
+    if(m.pos==='set'&&!s.noSum)r.push(...flipOpts(s,a));
+  });
+  s.mine.forEach((m,a)=>{
+    if(m.pos==='set')return;
+    if(main&&has(m,'cannon'))s.mine.forEach((_,j)=>r.push({t:'eff',a,kind:'cannon',rel:'m'+j}));
+    if(s.phase==='main'&&has(m,'envoy')&&!m.used)s.opp.forEach((_,j)=>r.push({t:'eff',a,kind:'envoy',tgt:'o'+j}));
+  });
+  if(s.phase==='battle'){
+    const pend=s.mine.find(m=>m.pend);
+    s.mine.forEach((m,a)=>{
+      const lim=(has(m,'twice')?2:1)+(m.pend?1:0);
+      if(m.att>=lim||(m.pos&&m.pos!=='atk')||m.noatk)return;
+      const T=[...s.opp.map((_,j)=>'o'+j)];if(!s.opp.length||has(m,'direct'))T.push('direct');
+      T.forEach(t=>{if(has(m,'ddl')&&t!=='direct'){r.push({t:'attack',a,tgt:t,opt:'ban'});r.push({t:'attack',a,tgt:t,opt:'keep'})}else r.push({t:'attack',a,tgt:t})});
+    });
+    const m2=s.hand.some(c=>c.kind==='monster'||c.sub!=='quick')||s.mine.some(m=>has(m,'cannon'));
+    if(m2)r.push({t:'phase2'});
+  }
+  return r;
+}
+const ix=v=>+v.slice(1);
+function apply(s0,act){
+  const s=clone(s0),L=x=>s.log.push(x);
+  const toGrave=m=>{if(has(m,'token'))return;s.grave.push({name:m.name,atk:m.base??m.atk,def:m.def,type:m.type,traits:(m.traits||[]).filter(t=>!(m.gp&&t==='pierce')),text:m.text,owner:m.owner||'me'})};
+  const leave=m=>{(m.eqc||[]).forEach(c=>s.sg.push(c));m.eqc=[]};
+  const killMine=m=>{s.mine.splice(s.mine.indexOf(m),1);leave(m);toGrave(m)};
+  const killOpp=o=>{s.opp.splice(s.opp.indexOf(o),1);toGrave(o)};
+  const banish=o=>{const A=s.opp.includes(o)?s.opp:s.mine;A.splice(A.indexOf(o),1);leave(o)};
+  const bounce=o=>{const A=s.opp.includes(o)?s.opp:s.mine;A.splice(A.indexOf(o),1);leave(o);if(A===s.mine&&!has(o,'token')&&o.owner==='me')s.hand.push({kind:'monster',name:o.name,atk:o.base??o.atk,def:o.def,type:o.type,traits:(o.traits||[]).filter(t=>!(o.gp&&t==='pierce')),text:o.text,flip:o.flip,tribute:o.tribute})};
+  const dmg=(n,why)=>{if(n<=0)return;s.lp=Math.max(0,s.lp-n);L(why+' → '+n+' ダメージ(相手LP '+s.lp+')')};
+  const sum=m=>{s.anySum=true;m.justSum=1;s.mine.push(m)};
+  const sT=id=>id&&id!=='none'?(id[0]==='m'?s.mine[ix(id)]:id[0]==='o'?s.opp[ix(id)]:null):null;
+  if(act.t==='phase'){s.phase='battle';L('バトルフェイズへ');return s}
+  if(act.t==='phase2'){s.phase='main2';s.mine.forEach(m=>m.pend=false);L('メインフェイズ2へ');return s}
+  if(act.t==='ss'||act.t==='summon'){
+    const c=s.hand.splice(act.h,1)[0];
+    if(act.t==='summon')s.summoned=true;
+    if(act.rel){const r=s.mine[ix(act.rel)];killMine(r);L(r.name+' をリリース')}
+    sum(mon({name:c.name,atk:c.atk,def:c.def,type:c.type,traits:c.traits,text:c.text,bonus0:c.bonus0}));
+    const nm=s.mine[s.mine.length-1];if(c.bonus0)nm.bonus+=c.bonus0;
+    L(c.name+' を'+(act.t==='ss'?'特殊':act.rel?'アドバンス':'通常')+'召喚(攻撃力 '+atkOf(nm,s)+')');return s;
+  }
+  if(act.t==='oflip'){const p=s.pend;s.pend=null;const ts=[sT(act.tgt),sT(act.tgt2)].filter(Boolean);
+    if(!ts.length){L('相手の '+p.name+' のリバース:対象なし');return s}
+    if(p.k==='mite'){const T=ts[0];if(s.opp.includes(T))killOpp(T);else killMine(T);L('相手の '+p.name+' のリバース:'+T.name+' を破壊')}
+    else{ts.forEach(bounce);L('相手の '+p.name+' のリバース:'+ts.map(t=>t.name).join('と')+' を手札に戻す')}
+    return s}
+  if(act.t==='pos'){const m=s.mine[act.a];m.pos='atk';m.posChanged=1;L(m.name+' を攻撃表示に変更');return s}
+  if(act.t==='flip'){
+    const m=s.mine[act.a];m.pos='atk';m.posChanged=1;s.anySum=true;L(m.name+' を反転召喚(攻撃力 '+atkOf(m,s)+')');
+    const T1=sT(act.tgt),T2=sT(act.tgt2);
+    if(m.flip==='penguin'){const ts=[T1,T2].filter(Boolean);ts.forEach(bounce);L(m.name+' のリバース:'+(ts.length?ts.map(t=>t.name).join('と')+' を手札に戻す':'対象を選ばない'))}
+    if(m.flip==='hane'&&T1){bounce(T1);L(m.name+' のリバース:'+T1.name+' を手札に戻す')}
+    if(m.flip==='mite'&&T1){if(s.opp.includes(T1))killOpp(T1);else killMine(T1);L(m.name+' のリバース:'+T1.name+' を破壊')}
+    if(m.flip==='holy'&&act.tgt){const c=s.sg.splice(ix(act.tgt),1)[0];s.hand.push(c);L(m.name+' のリバース:墓地の '+c.name+' を手札に加える')}
+    return s;
+  }
+  if(act.t==='eff'){
+    const m=s.mine[act.a];
+    if(act.kind==='cannon'){const R=s.mine[ix(act.rel)];killMine(R);L(m.name+':'+R.name+' をリリース');dmg(500,m.name+' の効果');return s}
+    if(act.kind==='envoy'){const T=s.opp[ix(act.tgt)];banish(T);m.used=1;m.noatk=1;L(m.name+':'+T.name+' を除外(このターン攻撃できない)');return s}
+  }
+  if(act.t==='spell'){
+    const c=s.hand.splice(act.h,1)[0],e=c.eff,k=act.tgt&&act.tgt[0];
+    const T=k==='m'?s.mine[ix(act.tgt)]:k==='o'?s.opp[ix(act.tgt)]:null;
+    const P=x=>L(c.name+':'+x);
+    if(c.sub!=='equip'&&e!=='burial')s.sg.push(c);
+    if(k==='o'&&has(T,'bsg')&&T.pos==='set'){if(c.sub==='equip')s.sg.push(c);P('裏側の '+T.name+' に発動を無効にされた');return s}
+    if(e==='destroyMax'||e==='destroyMin'){killOpp(T);P(T.name+' を破壊');return s}
+    if(k==='o'&&has(T,'fragile')){killOpp(T);P(T.name+' は効果の対象になったので破壊された');return s}
+    if(e==='pump'){T.bonus=(T.bonus||0)+c.n;if(k==='o')T.atk+=c.n;P(T.name+' の攻撃力 +'+c.n+'('+(k==='m'?atkOf(T,s):T.atk)+')')}
+    if(e==='shrink'){const d=Math.floor(T.base/2);if(k==='o')T.atk-=d;else T.bonus-=d;P(T.name+' の元々の攻撃力を半分に('+(k==='m'?atkOf(T,s):T.atk)+')')}
+    if(e==='chalice'){T.traits=T.traits.filter(t=>t==='token');T.bonus=(T.bonus||0)+400;if(k==='o')T.atk+=400;T.negated=1;P(T.name+' の攻撃力 +400、効果を無効化('+(k==='m'?atkOf(T,s):T.atk)+')')}
+    if(e==='equip'){T.eq.push(c.q);T.eqc.push(c);P(T.name+' に装備('+atkOf(T,s)+')')}
+    if(e==='grant'){T.traits.push(c.trait);T.gp=1;T.eq.push('meteor');T.eqc.push(c);P(T.name+' に装備して「'+TR[c.trait]+'」')}
+    if(e==='doubleType'){s.mine.filter(m=>m.type===c.type&&m.pos!=='set').forEach(m=>{m.bonus+=atkOf(m,s)});P(c.type+'族の攻撃力が倍に')}
+    if(e==='ec'&&act.mode==='pos'){T.pos=T.pos==='atk'?'def':'atk';P(T.name+' を'+(T.pos==='atk'?'攻撃':'守備')+'表示に')}
+    if(e==='ec'&&act.mode==='steal'){const R=s.mine[ix(act.rel)];killMine(R);s.opp.splice(s.opp.indexOf(T),1);s.mine.push({...mon(T,'opp'),pos:'atk'});P(R.name+' をリリースし '+T.name+' のコントロールを得た')}
+    if(e==='reborn'){const g=s.grave.splice(ix(act.tgt),1)[0];sum(mon({...g,owner:'me'}));P(g.name+' を墓地から特殊召喚(攻撃力 '+g.atk+')')}
+    if(e==='burial'){const g=s.grave.splice(ix(act.tgt),1)[0];s.my-=800;const m=mon(g,'me');m.eq.push('burial');m.eqc.push(c);sum(m);P('800LP払い('+'自分LP '+s.my+')、'+g.name+' を特殊召喚して装備')}
+    if(e==='moon'){T.pos='set';T.posChanged=1;P(T.name+' を裏側守備表示に')}
+    if(e==='crush'){killOpp(T);P(T.name+' を破壊')}
+    if(e==='blackhole'){[...s.mine].forEach(killMine);[...s.opp].forEach(killOpp);P('フィールドのモンスターをすべて破壊')}
+    if(e==='burn')dmg(c.n,c.name);
+    if(e==='goat'){s.noSum=true;for(let i=0;i<4;i++)s.mine.push({...mon({name:'羊トークン',atk:0,def:0,type:'獣',traits:['token'],text:'スケープ・ゴートで出たトークン。アドバンス召喚のリリースにはできない。'}),pos:'def'});P('羊トークン4体を守備表示で特殊召喚')}
+    if(e==='fusion'){const [name,ms]=act.mode.split('|');const ids=ms.split(',');const x=s.extra.find(y=>y.name===name);
+      const hi=ids.filter(i=>i[0]==='h').map(ix).sort((a,b)=>b-a),mi=ids.filter(i=>i[0]==='m').map(ix).map(i=>s.mine[i]);
+      const adj=i=>i>act.h?i-1:i;hi.map(adj).sort((a,b)=>b-a).forEach(i=>{const y=s.hand.splice(i,1)[0];toGrave(y)});mi.forEach(killMine);
+      s.extra.splice(s.extra.indexOf(x),1);sum(mon(x,'me'));P(name+' を融合召喚(攻撃力 '+x.atk+')')}
+    return s;
+  }
+  const m=s.mine[act.a];m.att++;const A=atkOf(m,s);
+  if(!m.pend)s.mine.forEach(x=>{if(x!==m)x.pend=false});
+  const usedPend=m.pend&&m.att>((has(m,'twice')?2:1));if(m.pend&&usedPend)m.pend=false;
+  const pierce=has(m,'pierce')||(s.mine.some(x=>has(x,'ox'))&&OXT.includes(m.type));
+  const meHit=(n,why)=>{if(n<=0)return;if(has(m,'reflect')){s.lp=Math.max(0,s.lp-n);L(why+' → 反射して相手に '+n+' ダメージ(相手LP '+s.lp+')')}else{s.my=Math.max(0,s.my-n);L(why+' → 自分が '+n+' ダメージ(自分LP '+s.my+')')}};
+  if(act.tgt==='direct'){dmg(A,m.name+'('+A+')の直接攻撃');return s}
+  const o=s.opp[ix(act.tgt)];let killed=false;
+  const kO=()=>{if(has(o,'wall'))L(o.name+' は戦闘では破壊されない');else{killOpp(o);killed=true;L(o.name+' を破壊')}};
+  if(o.pos==='atk'){
+    if(A>o.atk){dmg(A-o.atk,m.name+'('+A+')が '+o.name+'('+o.atk+')を攻撃');kO()}
+    else if(A===o.atk){L(m.name+' と '+o.name+' が相打ち('+A+')');killMine(m);kO()}
+    else{meHit(o.atk-A,m.name+'('+A+')が '+o.name+'('+o.atk+')に返り討ち');killMine(m)}
+  }else{
+    const wasSet=o.pos==='set';if(wasSet){o.pos='def';L(o.name+' が表になった')}
+    if(A>o.def){L(m.name+'('+A+')が守備表示の '+o.name+'(守'+o.def+')を攻撃');if(pierce)dmg(A-o.def,'貫通');kO()}
+    else if(A===o.def)L(m.name+'('+A+')と守備力 '+o.def+' が同じ。何も起きない');
+    else meHit(o.def-A,m.name+'('+A+')は守備力 '+o.def+' に跳ね返された');
+    if(wasSet&&o.flip&&!o.negated)s.pend={k:o.flip,name:o.name};
+    if(wasSet&&has(o,'marsh')){s.my=Math.max(0,s.my-1000);L(o.name+' の効果 → 自分が 1000 ダメージ(自分LP '+s.my+')')}
+    if(has(o,'flipup')&&s.opp.includes(o)&&o.pos==='def'){o.pos='atk';L(o.name+' は攻撃されたので攻撃表示になった')}
+  }
+  if(act.opt==='ban'){if(s.opp.includes(o))banish(o);if(s.mine.includes(m))banish(m);L(m.name+' の効果:'+o.name+' と '+m.name+' を除外')}
+  if(killed&&has(m,'envoy')&&!m.used&&s.mine.includes(m)){m.used=1;m.pend=true;L(m.name+' はもう1度続けて攻撃できる')}
+  return s;
+}
+function solve(s,memo=new Map(),cap=Infinity){
+  if(memo.size>cap)throw new Error('cap');
+  const k=JSON.stringify([s.lp,s.my,s.phase,s.summoned,s.noSum,s.anySum,s.mine,s.opp,s.hand,s.grave,s.extra,s.sg,s.pend]);
+  if(memo.has(k))return memo.get(k);
+  if(s.pend&&s.lp>0&&s.my>0){let w=null;for(const a of legal(s)){const n=apply(s,a);const r=solve(n,memo,cap);const d=(s.lp-n.lp)+r.d;if(!w||d<w.d)w={d,path:[a,...r.path]}}memo.set(k,w);return w}
+  let best={d:0,path:[]};
+  for(const a of legal(s)){const n=apply(s,a);if(n.my<=0)continue;const r=solve(n,memo,cap);const d=(s.lp-n.lp)+r.d;if(d>best.d)best={d,path:[a,...r.path]}}
+  memo.set(k,best);return best;
+}
+
+const C={
+BEWD:{name:'青眼の白龍',atk:3000,def:2500,type:'ドラゴン',text:'通常モンスター。レベル8。'},
+BM:{name:'ブラック・マジシャン',atk:2500,def:2100,type:'魔法使い',text:'通常モンスター。レベル7。'},
+HARPY:{name:'ハーピィ・レディ',atk:1300,def:1400,type:'鳥獣',text:'通常モンスター。レベル4。'},
+MARSH:{name:'マシュマロン',atk:300,def:500,type:'天使',traits:['wall','marsh'],text:'戦闘では破壊されない。裏側表示のこのカードを攻撃したモンスターのコントローラーは、ダメージ計算後に1000ダメージを受ける。'},
+REAPER:{name:'魂を削る死霊',atk:300,def:200,type:'アンデット',traits:['wall','fragile'],text:'戦闘では破壊されない。魔法・罠・効果モンスターの効果の対象になった時、このカードを破壊する。'},
+BSG:{name:'ビッグ・シールド・ガードナー',atk:100,def:2600,type:'戦士',traits:['flipup','bsg'],text:'裏側表示のこのカードを対象とする魔法カードの発動を無効にする。このカードが攻撃された場合、ダメージステップ終了時に攻撃表示になる。'},
+WOLF:{name:'ジェネティック・ワーウルフ',atk:2000,def:100,type:'獣戦士',text:'通常モンスター。レベル4。'},
+ELF:{name:'エルフの剣士',atk:1400,def:1200,type:'戦士',text:'通常モンスター。レベル4。'},
+AMAZ:{name:'アマゾネスの剣士',atk:1500,def:1600,type:'戦士',traits:['reflect'],text:'このカードの戦闘によって自分が受ける戦闘ダメージは、代わりに相手が受ける。'},
+SKULL:{name:'デーモンの召喚',atk:2500,def:1200,type:'悪魔',text:'通常モンスター。レベル6(召喚にはリリース1体)。'},
+CD:{name:'サイバー・ドラゴン',atk:2100,def:1600,type:'機械',text:'相手フィールドにモンスターが存在し、自分フィールドにモンスターが存在しない場合、手札から特殊召喚できる。(通常召喚ならリリース1体)'},
+LEG:{name:'レッグル',atk:300,def:350,type:'昆虫',traits:['direct'],text:'このカードは相手に直接攻撃できる。'},
+TOSSHIN:{kind:'spell',sub:'quick',eff:'pump',n:700,name:'突進',text:'速攻魔法。表側表示モンスター1体の攻撃力をターン終了時まで700アップ。'},
+SHRINK:{kind:'spell',sub:'quick',eff:'shrink',name:'収縮',text:'速攻魔法。表側表示モンスター1体の元々の攻撃力をターン終了時まで半分にする。'},
+LIMIT:{kind:'spell',sub:'quick',eff:'doubleType',type:'機械',name:'リミッター解除',text:'速攻魔法。自分フィールドの表側表示の機械族モンスター全ての攻撃力を倍にする。(エンドフェイズの破壊はこの問題では関係なし)'},
+FISSURE:{kind:'spell',sub:'normal',eff:'destroyMin',stat:'atk',name:'地割れ',text:'相手フィールドの攻撃力が一番低い表側表示モンスター1体を破壊する。'},
+SMASH:{kind:'spell',sub:'normal',eff:'destroyMax',stat:'def',name:'地砕き',text:'相手フィールドの守備力が一番高い表側表示モンスター1体を破壊する。'},
+MEGA:{kind:'spell',sub:'equip',eff:'equip',q:'mega',name:'巨大化',text:'装備魔法。自分のLPが相手より少ない場合、装備モンスターの元々の攻撃力を倍にする。多い場合は半分にする。'},
+UNITE:{kind:'spell',sub:'equip',eff:'equip',q:'unite',name:'団結の力',text:'装備魔法。自分フィールドの表側表示モンスター1体につき、装備モンスターの攻撃力を800アップ。'},
+MAGE:{kind:'spell',sub:'equip',eff:'equip',q:'mage',name:'魔導師の力',text:'装備魔法。自分フィールドの魔法・罠カード1枚につき、装備モンスターの攻撃力を500アップ。'},
+AXE:{kind:'spell',sub:'equip',eff:'equip',q:'axe',name:'デーモンの斧',text:'装備魔法。装備モンスターの攻撃力を1000アップ。'},
+METEOR:{kind:'spell',sub:'equip',eff:'grant',trait:'pierce',name:'メテオ・ストライク',text:'装備魔法。装備モンスターが守備表示モンスターを攻撃した時、攻撃力が守備力を超えた分の戦闘ダメージを与える。'},
+EC:{kind:'spell',sub:'quick',eff:'ec',name:'エネミーコントローラー',text:'速攻魔法。次の効果から1つを選ぶ。●相手の表側表示モンスター1体の表示形式を変更する。●自分モンスター1体をリリースし、相手の表側表示モンスター1体のコントロールをエンドフェイズまで得る。'},
+REBORN:{kind:'spell',sub:'normal',eff:'reborn',name:'死者蘇生',text:'自分または相手の墓地のモンスター1体を自分フィールドに特殊召喚する。'},
+};
+const A=o=>({...o,pos:'atk'}),D=o=>({...o,pos:'def'}),H=o=>({...o,kind:'monster'});
+C.CTD={mats:['サイバー・ドラゴン','サイバー・ドラゴン'],name:'サイバー・ツイン・ドラゴン',atk:2800,def:2100,type:'機械',traits:['twice'],text:'融合モンスター。1度のバトルフェイズ中に2回攻撃できる。'};
+Object.assign(C,{
+GOBLIN:{name:'ゴブリン突撃部隊',atk:2300,def:0,type:'戦士',text:'レベル4。(攻撃後に守備表示になる効果はこの問題では関係なし)'},
+CED:{mats:['サイバー・ドラゴン','サイバー・ドラゴン','サイバー・ドラゴン'],name:'サイバー・エンド・ドラゴン',atk:4000,def:2800,type:'機械',traits:['pierce'],text:'融合モンスター(サイバー・ドラゴン×3)。守備表示モンスターを攻撃した時、攻撃力が守備力を超えた分の戦闘ダメージを与える。'},
+BEUD:{mats:['青眼の白龍','青眼の白龍','青眼の白龍'],name:'青眼の究極竜',atk:4500,def:3800,type:'ドラゴン',text:'融合モンスター(青眼の白龍×3)。'},
+ENVOY:{name:'カオス・ソルジャー −開闢の使者−',atk:3000,def:2500,type:'戦士',traits:['envoy'],text:'1ターンに1度、どちらかを選ぶ。●フィールドのモンスター1体を除外する(このターン、このカードは攻撃できない)。●このカードの攻撃で相手モンスターを破壊した時、もう1度だけ続けて攻撃できる。'},
+BMG:{name:'ブラック・マジシャン・ガール',atk:2000,def:1700,type:'魔法使い',traits:['bmg'],text:'お互いの墓地の「ブラック・マジシャン」1体につき、攻撃力が300アップする。'},
+OX:{name:'激昂のミノタウルス',atk:1700,def:1000,type:'獣戦士',traits:['ox'],text:'自分の獣族・獣戦士族・鳥獣族モンスターが守備表示モンスターを攻撃した時、攻撃力が守備力を超えた分の戦闘ダメージを与える。'},
+CANNON:{name:'キャノン・ソルジャー',atk:1400,def:1300,type:'機械',traits:['cannon'],text:'メインフェイズに、自分のモンスター1体をリリースして発動できる。相手に500ダメージ。(何度でも)'},
+DDL:{name:'異次元の女戦士',atk:1500,def:1600,type:'戦士',traits:['ddl'],text:'このカードが相手モンスターと戦闘を行った時、そのモンスターとこのカードを除外できる。'},
+FUSION:{kind:'spell',sub:'normal',eff:'fusion',name:'融合',text:'手札・自分フィールドから融合素材を墓地へ送り、融合モンスター1体を融合召喚する。'},
+CHALICE:{kind:'spell',sub:'quick',eff:'chalice',name:'禁じられた聖杯',text:'速攻魔法。フィールドの表側表示モンスター1体の攻撃力をターン終了時まで400アップし、効果を無効にする。'},
+MOON:{kind:'spell',sub:'quick',eff:'moon',name:'月の書',text:'速攻魔法。フィールドの表側表示モンスター1体を裏側守備表示にする。'},
+BURIAL:{kind:'spell',sub:'equip',eff:'burial',name:'早すぎた埋葬',text:'装備魔法。800LPを払い、自分の墓地のモンスター1体を攻撃表示で特殊召喚し、このカードを装備する。'},
+BHOLE:{kind:'spell',sub:'normal',eff:'blackhole',name:'ブラック・ホール',text:'フィールドのモンスターをすべて破壊する。'},
+CRUSH:{kind:'spell',sub:'normal',eff:'crush',name:'シールドクラッシュ',text:'フィールドの守備表示モンスター1体を破壊する。'},
+OOKAZI:{kind:'spell',sub:'normal',eff:'burn',n:800,name:'昼夜の大火事',text:'相手に800ダメージを与える。'},
+GOAT:{kind:'spell',sub:'quick',eff:'goat',name:'スケープ・ゴート',text:'速攻魔法。羊トークン(攻0/守0)4体を守備表示で特殊召喚する。このカードを発動するターン、自分は召喚・反転召喚・特殊召喚できない。'},
+});
+Object.assign(C,{
+PENGUIN:{name:'ペンギン・ソルジャー',atk:750,def:500,type:'水',flip:'penguin',traits:['flip'],text:'リバース:フィールドのモンスターを2体まで選んで持ち主の手札に戻す。'},
+MITE:{name:'人喰い虫',atk:450,def:600,type:'昆虫',flip:'mite',traits:['flip'],text:'リバース:フィールドのモンスター1体を選んで破壊する。'},
+HANE:{name:'ハネハネ',atk:450,def:500,type:'獣',flip:'hane',traits:['flip'],text:'リバース:フィールドのモンスター1体を選んで持ち主の手札に戻す。'},
+HOLY:{name:'聖なる魔術師',atk:300,def:400,type:'魔法使い',flip:'holy',traits:['flip'],text:'リバース:自分の墓地の魔法カード1枚を選んで手札に加える。'},
+});
+
+const P=[
+{title:'死霊とマシュマロン',lv:3,my:8000,lp:4500,lead:'戦闘では倒せない壁が2枚。地割れは1枚しかない。',
+opp:[D(C.MARSH),D(C.REAPER),A(C.BEWD)],mine:[{...C.BM},{...C.WOLF},{...C.AMAZ}],hand:[C.FISSURE,C.TOSSHIN,C.SHRINK],
+sol:['地割れでマシュマロンを破壊(攻撃力300同士なので、どちらを選ぶかは自分で決められる)','突進を魂を削る死霊に向けて撃つ → 対象になったので破壊','収縮で青眼の白龍を1500に','ブラック・マジシャンで青眼を攻撃(1000)','ワーウルフとアマゾネスで直接攻撃(2000+1500)'],
+why:'壁が1枚でも残ると直接攻撃ができない。地割れで1枚、もう1枚の死霊は「効果の対象になると破壊される」ので、突進を相手に撃って消す。突進を攻撃力アップに使うより、壁を消して直接攻撃を2本通す方が大きい。最後に収縮で青眼を縮めて、3体ともダメージを通す。'},
+{title:'2体目のサイバー',lv:3,my:8000,lp:10100,lead:'自分の場は空っぽ。墓地にもサイバー・ドラゴンが1体。',
+opp:[A(C.HARPY),A(C.BEWD)],mine:[],grave:[{...C.CD}],hand:[H({...C.CD,ss:'cyber',tribute:1}),C.LIMIT,C.EC,C.REBORN],
+sol:['手札のサイバー・ドラゴンを特殊召喚(場が空のうちに)','死者蘇生で墓地のサイバー・ドラゴンを特殊召喚','バトルフェイズへ → リミッター解除(2体とも4200)','サイバーAでハーピィ・レディを攻撃(2900)','エネミーコントローラー:攻撃を終えたサイバーAをリリースし、青眼の白龍を奪う','サイバーBと青眼で直接攻撃(4200+3000)'],
+why:'死者蘇生を先に使うと場が埋まり、手札のサイバーが出せなくなる。エネミーコントローラーは攻撃を終えたモンスターをリリースに使うのがポイント。青眼を奪えば相手の場が空き、残り2体が直接攻撃になる。'},
+{title:'用済みのレッグル',lv:4,my:8000,lp:9600,lead:'攻撃力300のレッグル。こいつにしかできない仕事がある。',
+opp:[A(C.BEWD),D(C.REAPER)],mine:[{...C.ELF},{...C.LEG}],grave:[{...C.BM}],hand:[C.EC,C.UNITE,C.REBORN,C.TOSSHIN],
+sol:['死者蘇生でブラック・マジシャンを特殊召喚','団結の力をエルフの剣士に(場に3体で3800)','バトルフェイズへ → 突進を魂を削る死霊に撃って破壊','レッグルで直接攻撃(300)','エネミーコントローラー:攻撃済みのレッグルをリリースし、青眼の白龍を奪う','エルフ・ブラック・マジシャン・青眼で直接攻撃(3800+2500+3000)'],
+why:'レッグルの300は小さいが、先に殴ってからリリースに回せば300だけ得をする。青眼を奪っても場の数は3体のままなので団結の力は3800を保つ。死霊は突進の対象にして消す。'},
+{title:'縮めて跳ね返す',lv:5,my:8000,lp:7600,lead:'守備2600の盾。アマゾネスの剣士で何ができる?',
+opp:[D(C.BSG),A(C.SKULL)],mine:[{...C.AMAZ},{...C.ELF}],hand:[C.EC,C.MAGE,C.AXE,C.SHRINK],
+sol:['魔導師の力とデーモンの斧をエルフの剣士に(魔法2枚で3400)','バトルフェイズへ → 収縮を自分のアマゾネスの剣士に(750)','アマゾネスでビッグ・シールド・ガードナーを攻撃 → 受けるはずの1850が相手へ','ガードナーは攻撃されたので攻撃表示(攻100)になる','エルフで攻撃表示のガードナーを攻撃(3300)','エネミーコントローラー:攻撃済みのモンスターをリリースしてデーモンの召喚を奪い、直接攻撃(2500)'],
+why:'収縮は自分のモンスターにも撃てる。アマゾネスの攻撃力を下げるほど、跳ね返されたダメージ(=相手へのダメージ)が増える。ガードナーは攻撃されると攻撃表示に戻るので、2発目は攻撃力100を殴れる。エネミーコントローラーは表示形式の変更ではなく、デーモンを奪う方に使う。'},
+{title:'巨大化の条件',lv:5,my:8000,lp:7100,lead:'自分LP 8000、相手LP 7100。巨大化はいま半分になる。',
+opp:[A(C.BEWD),D(C.BSG)],mine:[{...C.BM},{...C.AMAZ},{...C.ELF}],hand:[C.MEGA,C.TOSSHIN],
+sol:['巨大化をブラック・マジシャンに(今は1250)','バトルフェイズへ','エルフの剣士でビッグ・シールド・ガードナーを攻撃 → 自分が1200受けて自分LP 6800','自分LPが相手より少なくなり、ブラック・マジシャンは5000。ガードナーは攻撃表示(攻100)に','突進をブラック・マジシャンに(5700) → ガードナーを攻撃(5600)','最後にアマゾネスで青眼を攻撃 → 反射1500でちょうど0'],
+why:'巨大化を倍にするには、自分のLPを相手より下げる必要がある。エルフをガードナーにぶつければ、自分のLPが下がり、ガードナーも攻撃表示になる。アマゾネスの反射を先に撃つと相手のLPが自分より下がり、巨大化が半分に戻ってしまうので最後に回す。(突進は青眼に撃って反射を2200にしても成立)'}
+];
+
+const GEN={
+rng(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}},
+OPP:['BEWD','BM','HARPY','MARSH','REAPER','BSG','SKULL','WOLF','ELF','CD','AMAZ','GOBLIN','MITE','PENGUIN','HANE'],
+MINE:['BM','WOLF','ELF','AMAZ','LEG','CD','CTD','BEWD','SKULL','HARPY','GOBLIN','ENVOY','BMG','OX','CANNON','DDL','PENGUIN','MITE','HANE','HOLY'],
+HANDM:['WOLF','ELF','AMAZ','LEG','SKULL','CD','GOBLIN','OX','CANNON','DDL'],
+SPELLS:['TOSSHIN','SHRINK','LIMIT','FISSURE','SMASH','MEGA','UNITE','MAGE','AXE','METEOR','EC','REBORN','FUSION','CHALICE','MOON','BURIAL','BHOLE','CRUSH','OOKAZI','GOAT'],
+GRAVE:['BM','CD','BEWD','SKULL','WOLF'],
+candidate(r){
+  const pick=a=>a[Math.floor(r()*a.length)],int=(a,b)=>a+Math.floor(r()*(b-a+1));
+  const opp=[];for(let i=int(1,3);i--;){const k=pick(GEN.OPP);const w=k==='MARSH'||k==='REAPER'||k==='BSG'||!!C[k].flip;const x=r();opp.push({...C[k],pos:w?(x<.45?'def':x<.85?'set':'atk'):(x<.15?'def':x<.3?'set':'atk')})}
+  const mine=[];for(let i=int(0,3);i--;){const m={...C[pick(GEN.MINE)]};const x=r();if(m.flip)m.pos='set';else if(x<.15)m.pos='def';else if(x<.22)m.pos='set';mine.push(m)}
+  const hand=[];const used=new Set();
+  for(let i=int(2,4);i--;){const s=pick(GEN.SPELLS);if(used.has(s))continue;used.add(s);hand.push({...C[s]})}
+  if(r()<.4){const k=pick(GEN.HANDM);const m={...C[k],kind:'monster'};if(k==='SKULL')m.tribute=1;if(k==='CD'){m.ss='cyber';m.tribute=1}hand.push(m)}
+  if(used.has('MEGA')&&(used.has('LIMIT')||used.has('SHRINK')))return null;
+  let extra=[];
+  if(used.has('FUSION')){
+    if(r()<.7){extra=[{...C.CTD},{...C.CED}];mine.push({...C.CD});hand.push({...C.CD,kind:'monster',ss:'cyber',tribute:1});if(r()<.5)mine.push({...C.CD})}
+    else{extra=[{...C.BEUD}];mine.push({...C.BEWD});hand.push({...C.BEWD,kind:'monster',tribute:2})}
+    if(mine.length>5)return null;
+  }
+  if(mine.some(m=>m.name==='ブラック・マジシャン・ガール')&&r()<.6)opp.push({...C.BM,pos:r()<.5?'atk':'def'});
+  if(used.has('LIMIT')&&![...mine,...hand].some(m=>m.type==='機械'))return null;
+  if(!mine.length&&!hand.some(c=>c.kind==='monster'))return null;
+  const grave=used.has('REBORN')||used.has('BURIAL')?[{...C[pick(GEN.GRAVE)],owner:used.has('BURIAL')||r()<.5?'me':'opp'}]:[];
+  if(opp.length>5)return null;
+  const my=pick([2000,3000,4000,5000,6000,7000,8000]);
+  const sgrave=mine.some(m=>m.flip==='holy')&&r()<.7?[{...C[pick(GEN.SPELLS.filter(x=>!used.has(x)&&x!=='MEGA'&&x!=='FUSION'))]}]:[];
+  return{my,opp,mine,grave,hand,extra,sgrave};
+},
+exactLP(p){
+  let L=GEN.sv({...p,lp:99999}).d;
+  for(let i=0;i<6;i++){const d=GEN.sv({...p,lp:L}).d;if(d>=L)break;L=d}
+  if(L<=0||GEN.sv({...p,lp:L}).d<L)return 0;
+  while(GEN.sv({...p,lp:L+100}).d>=L+100)L+=100;
+  return L;
+},
+actKey(s,a){const n=(id)=>id==null?'':id==='direct'?'直接':id[0]==='m'?s.mine[+id.slice(1)].name:id[0]==='o'?s.opp[+id.slice(1)].name:id[0]==='g'?s.grave[+id.slice(1)].name:'';
+  if(a.t==='attack')return s.mine[a.a].name+'>'+n(a.tgt);
+  if(a.t==='phase'||a.t==='phase2'||a.t==='oflip')return '';
+  if(a.t==='pos')return s.mine[a.a].name+'#pos';
+  if(a.t==='flip')return s.mine[a.a].name+'#flip>'+n(a.tgt)+n(a.tgt2)+(a.tgt&&a.tgt[0]==='s'?s.sg[+a.tgt.slice(1)].name:'');
+  if(a.t==='eff')return s.mine[a.a].name+'#'+a.kind+n(a.rel)+'>'+n(a.tgt);
+  return s.hand[a.h].name+':'+(a.mode||'')+n(a.rel)+'>'+n(a.tgt)},
+enumerate(p,cap){
+  let win=0,tot=0;const plans=new Map();let over=false;
+  (function dfs(s,keys){if(over)return;const L=s.pend&&s.lp>0?[GEN.sv(s).path[0]]:legal(s);let any=false;
+    for(const a of L){const n=apply(s,a);if(n.my<=0)continue;any=true;dfs(n,a.t==='phase'||a.t==='phase2'?keys:[...keys,GEN.actKey(s,a)]);if(over)return}
+    if(!any){if(++tot>cap){over=true;return}if(s.lp<=0){win++;const k=keys.slice().sort().join('|');if(!plans.has(k))plans.set(k,s.log)}}})(init(p),[]);
+  return over?null:{win,tot,plans};
+},
+evaluate(p,lvl){try{return GEN.ev(p,lvl)}catch(e){if(e.message==='cap')return null;throw e}},
+sv(p){return solve(p.phase?p:init(p),new Map(),25000)},
+ev(p,lvl){
+  const T={3:{plans:8,ratio:.02,base:.7,minL:3000},4:{plans:4,ratio:.006,base:.6,minL:4000},5:{plans:2,ratio:.002,base:.5,minL:5000}}[lvl];
+  const L=GEN.exactLP(p);if(!L||L<T.minL||L>20000)return null;
+  const q={...p,lp:L};
+  const base=GEN.sv({...q,hand:[]}).d;if(base>L*T.base)return null;
+  const best=GEN.sv(q);let x=init(q);const used=new Set();best.path.forEach(a=>{if(a.h!==undefined)used.add(x.hand[a.h].name);x=apply(x,a)});
+  if(used.size<2)return null;
+  const e=GEN.enumerate(q,80000);if(!e)return null;
+  if(e.plans.size>T.plans||e.win/e.tot>T.ratio)return null;
+  return{...q,sol:x.log,plans:e.plans.size,ratio:e.win/e.tot,unused:p.hand.filter(c=>!used.has(c.name)).map(c=>c.name)};
+},
+};
+
+const $=id=>document.getElementById(id);
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// 出題の流れ: 用意した問題(初回のみ)→ 自動生成(★4,★4,★5…)を順に出す。選択・問題名はなし。
+// 生成は Web Worker で裏で進め、常に2問先まで用意する。Worker が使えない環境では、待ち時間にだけ生成する。
+let G={queue:[],cur:null,genN:0,hist:[],s:null,sel:null,show:false,job:null,waiting:false};
+const RKx=()=>window.RK;
+const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const FLOW='nk_flow_v1',SEEN='nk_seen_fixed';
+const FIXED=P.map((q,i)=>({...q,id:'p'+(i+1)}));
+const genLvl=n=>n%3===2?5:4;
+function snap(){return{v:7,queue:G.queue,cur:G.cur,genN:G.genN,hist:G.hist,s:G.s,show:G.show}}
+function persist(){store.set(FLOW,snap())}
+function loadPuzzle(p){
+  G.cur=p;G.s=init(p);G.hist=[];G.sel=null;G.show=false;G.waiting=false;
+  if(!p.gen){const seen=store.get(SEEN,[]);if(!seen.includes(p.id))store.set(SEEN,[...seen,p.id])}
+  RKx()?.onPuzzle(p.id);render();ensureGen();
+}
+function nextPuzzle(){
+  if(G.queue.length)return loadPuzzle(G.queue.shift());
+  G.cur=null;G.s=null;G.sel=null;G.waiting=true;render();ensureGen();
+}
+function worstOpp(s){let w=null,wd=Infinity;for(const o of legal(s)){let d;try{d=solve(apply(s,o),new Map(),40000).d}catch(e){d=0}if(d<wd){wd=d;w=o}}return w}
+function act(a){
+  G.hist.push(G.s);G.s=apply(G.s,a);G.sel=null;
+  if(G.s.pend)G.s=apply(G.s,worstOpp(G.s));
+  if(G.s.lp<=0)RKx()?.onClear();else if(!legal(G.s).length)RKx()?.onFail('行き詰まった');
+  render();
+}
+const KEYS=['mode','rel','tgt','tgt2','opt'];
+const OPT={ban:'戦闘後に両方を除外する',keep:'除外しない'};
+const MODE={pos:'表示形式を変更',steal:'リリースしてコントロールを得る'};
+const curKey=sel=>KEYS.find(k=>!(k in sel.ch)&&sel.acts.some(a=>a[k]!==undefined));
+function choose(k,v){const c=G.sel.acts.filter(a=>a[k]===v);if(!c.length)return false;G.sel.acts=c;G.sel.ch[k]=v;if(!curKey(G.sel)&&c.length===1)act(c[0]);else render();return true}
+
+function clickId(id){
+  const s=G.s;if(s.lp<=0)return;
+  if(G.sel){const k=curKey(G.sel);if(k&&k!=='mode'&&choose(k,id))return}
+  if(G.sel&&G.sel.src===id){G.sel=null;return render()}
+  const L=legal(s);let acts=[];
+  if(id[0]==='h')acts=L.filter(a=>a.h===+id.slice(1)&&a.t!=='attack');
+  else if(id[0]==='m')acts=L.filter(a=>['attack','eff','pos','flip'].includes(a.t)&&a.a===+id.slice(1));
+  else if(id==='direct')return;
+  else if(id[0]==='g'||id[0]==='x'||id[0]==='s'){G.sel={src:id,acts:[],ch:{}};return render()}
+  G.sel={src:id,acts,ch:{}};render();
+}
+
+function cardHTML(m,id,side){
+  const isM=!m.kind||m.kind==='monster';
+  const cls=['card',isM?'mon':'spl'];
+  if((side==='opp'||side==='mine')&&(m.pos==='def'||m.pos==='set'))cls.push('def');
+  if(side==='grave'||side==='extra'||side==='sgrave')cls.push('gv');
+  if(side==='extra')cls.push('ex');
+  if(side==='mine'&&G.s.phase!=='main'&&(m.noatk||m.att>=((m.traits||[]).includes('twice')?2:1)+(m.pend?1:0)))cls.push('spent');
+  if(G.sel&&G.sel.src===id)cls.push('pick');
+  if(G.sel){const k=curKey(G.sel);if(k&&G.sel.acts.some(a=>a[k]===id))cls.push('tgt')}
+  let art='',st='';
+  if(isM){
+    art=[m.type?m.type+'族':'',...(m.traits||[]).map(t=>TR[t])].filter(Boolean).join('<br>');
+    if(m.tribute)art+='<br>リリース'+m.tribute+(m.tribute===2?'(この試作では召喚不可。融合素材用)':'');
+    if(m.eq&&m.eq.length)art+='<br><span class="eqs">'+m.eq.map(q=>({mega:'巨大化',unite:'団結の力',mage:'魔導師の力',axe:'デーモンの斧'})[q]).join('・')+'</span>';
+    const up=m.bonus?` up`:'';
+    if(side!=='mine')st=`<b class="${m.base!==undefined&&m.atk!==m.base?'up':''}">攻${m.atk}</b><b>守${m.def}</b>`;
+    else{const a=atkOf(m,G.s);st=`<b class="${a!==m.atk?'up':''}">攻${a}</b>${a!==m.atk?`<small>元${m.atk}</small>`:''}`}
+    if(m.pos==='def'||m.pos==='set')art=(m.pos==='set'?'裏側守備':'守備表示')+(art?'<br>'+art:'');
+    if(m.negated)art+='<br>効果無効';
+  }else{
+    art={normal:'通常魔法',quick:'速攻魔法',equip:'装備魔法'}[m.sub];
+    st=m.n?`<b>+${m.n}</b>`:'';
+  }
+  return `<button class="${cls.join(' ')}" data-id="${id}" aria-label="${esc(m.name)}"><span class="nm">${side==='grave'?`<small class="own">${m.owner==='opp'?'相手':'自分'}</small>`:''}${esc(m.name)}</span><span class="art">${art}</span><span class="st">${st}</span></button>`;
+}
+
+function render(){
+  const s=G.s,pz=G.cur;
+  persist();
+  const rb=$('rkBadge'),ro=$('rkOpen');if(rb)rb.innerHTML=RKx()?RKx().badgeHTML():'';if(ro)ro.hidden=!RKx();
+  ['undo','reset','ans','skip'].forEach(i=>$(i).disabled=!s);
+  if(!s){
+    $('board').innerHTML=`<div class="wait">次の問題を作っています…<small id="gprog">${G.job?`候補を ${G.job.n} 件調べました`:''}</small></div>`;
+    ['status','log','prompt'].forEach(i=>$(i).textContent='');$('sol').hidden=true;return;
+  }
+  const k=G.sel&&curKey(G.sel);
+  const dTgt=k&&G.sel.acts.some(a=>a[k]==='direct');
+  const battle=s.phase==='battle',ph=s.phase;
+  $('board').innerHTML=`
+   <div class="lp${dTgt?' tgt':''}" data-id="direct"><span class="lbl">相手LP</span><span class="num">${s.lp}</span><span class="bar"><i style="width:${s.lp/s.start*100}%"></i></span></div>
+   <div class="zl op"><span>相手フィールド</span></div>
+   <div class="zone opz">${s.opp.map((o,j)=>cardHTML(o,'o'+j,'opp')).join('')||'<span class="empty">モンスターなし</span>'}</div>
+   <div class="mid"><div class="phase"><span class="${ph==='main'?'on':''}">メイン1</span><span class="${battle?'on':''}">バトル</span><span class="${ph==='main2'?'on':''}">メイン2</span></div>
+     ${ph==='main'?`<button class="btn" id="toBattle" ${s.lp<=0?'disabled':''}>バトルフェイズへ</button>`:ph==='battle'?`<button class="btn ghost" id="toMain2" ${s.lp<=0||!legal(s).some(a=>a.t==='phase2')?'disabled':''}>メインフェイズ2へ</button>`:''}</div>
+   <div class="zone mez">${s.mine.map((m,j)=>cardHTML(m,'m'+j,'mine')).join('')||'<span class="empty">モンスターなし</span>'}</div>
+   <div class="zl me"><span>自分フィールド・${s.summoned?'通常召喚:済':'通常召喚:未'}</span><span class="mylp">自分LP <b>${s.my}</b></span></div>
+   <div class="zl"><span>手札</span></div>
+   <div class="zone" style="min-height:auto">${s.hand.map((c,h)=>cardHTML(c,'h'+h,'hand')).join('')||'<span class="empty">手札なし</span>'}</div>
+   ${s.grave.length?`<div class="zl"><span>墓地(自分・相手)</span></div><div class="gzone">${s.grave.map((g,j)=>cardHTML(g,'g'+j,'grave')).join('')}</div>`:''}
+   ${s.sg.length?`<div class="zl"><span>魔法カードの墓地</span></div><div class="gzone">${s.sg.map((g,j)=>cardHTML(g,'s'+j,'sgrave')).join('')}</div>`:''}
+   ${s.extra.length?`<div class="zl"><span>エクストラデッキ</span></div><div class="gzone">${s.extra.map((g,j)=>cardHTML(g,'x'+j,'extra')).join('')}</div>`:''}
+   ${s.lp<=0?`<div class="win"><div><h2>LP 0</h2><p>削り切った! ${G.hist.length}手でクリア</p>${RKx()?`<p>${RKx().badgeHTML()}</p>`:''}<button class="btn" id="next">次の問題へ</button></div></div>`:''}`;
+  renderPrompt();
+  const dealt=s.start-s.lp,L=legal(s);
+  let st=`与えたダメージ ${dealt} / 必要 ${s.start}`;
+  if(s.lp<=0)st='クリア!';
+  else if(!L.length)st=`もう動けません。あと ${s.lp} 足りない。「一手戻す」「最初から」で再挑戦するか、「とばす」で次の問題へ。`;
+  $('status').textContent=st;
+  $('log').innerHTML=s.log.map(l=>`<li class="${l.includes('ダメージ')?'dm':''}">${esc(l)}</li>`).join('');
+  $('log').scrollTop=1e5;
+  $('undo').disabled=!G.hist.length;
+  $('ans').textContent=G.show?'答えを隠す':'答えを見る';
+  const so=$('sol');so.hidden=!G.show;
+  so.innerHTML=`<h2 style="font-size:18px;margin:0">解答</h2><ol>${pz.sol.map(x=>`<li>${esc(x)}</li>`).join('')}</ol><p>${esc(pz.why)}</p>`;
+}
+
+function findCard(id){const s=G.s,i=+id.slice(1);return id[0]==='h'?s.hand[i]:id[0]==='m'?s.mine[i]:id[0]==='g'?s.grave[i]:id[0]==='x'?s.extra[i]:id[0]==='s'?s.sg[i]:s.opp[i]}
+
+function onGenerated(e,seed,lvl){
+  G.job=null;G.genN++;G.queue.push(mkPuzzle(e,seed,lvl));
+  if(G.waiting)nextPuzzle();else{persist();ensureGen()}
+}
+function genProgress(n){if(G.job)G.job.n=n;const g=$('gprog');if(g)g.textContent=`候補を ${n} 件調べました`}
+let WK=null,wkBroken=false;
+function worker(){
+  if(WK||wkBroken)return WK;
+  try{
+    const src=document.getElementById('wk').textContent;
+    WK=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));
+    WK.onmessage=e=>{const d=e.data;if(d.prog!=null)return genProgress(d.prog);if(d.done&&G.job&&G.job.seed===d.job)onGenerated(d.done,d.seed,d.lvl)};
+    WK.onerror=()=>{wkBroken=true;WK=null;G.job=null;ensureGen()};
+  }catch(err){wkBroken=true;WK=null}
+  return WK;
+}
+function ensureGen(){
+  if(G.job||G.queue.filter(q=>q.gen).length>=2)return;
+  const lvl=genLvl(G.genN),job={n:0,lvl,seed:Math.floor(Math.random()*1e9)};
+  const w=worker();
+  if(w){G.job=job;w.postMessage({lvl,seed:job.seed});return}
+  if(!G.waiting)return; // Worker なし: 画面が固まらないよう、待っている間だけ生成する
+  G.job=job;
+  const step=()=>{
+    if(G.job!==job)return;
+    const seed=job.seed+job.n++;const p=GEN.candidate(GEN.rng(seed));
+    if(p){const e=GEN.evaluate(p,lvl);if(e)return onGenerated(e,seed,lvl)}
+    genProgress(job.n);setTimeout(step,0);
+  };
+  setTimeout(step,30);
+}
+function mkPuzzle(e,seed,lv){
+  const steps=e.sol.filter(l=>!/を破壊$|は戦闘では破壊されない$|攻撃表示になった$/.test(l));
+  return{...e,seed,lv,gen:1,id:`g${seed}-${lv}`,title:`生成問題 ${seed}`,lead:`ソルバーが確かめた、ちょうど0にできる盤面。正解の筋は${e.plans}通り。`,
+    sol:steps,why:`手順はソルバーが見つけた一例(攻撃の順番を入れ替えても成立する場合があります)。`+(e.unused.length?`使わないカード:${e.unused.join('、')}。`:'手札はすべて使います。')+`ランダムに並べた手順のうち、削り切れるのは約${(e.ratio*100).toFixed(2)}%。`};
+}
+
+function renderPrompt(){
+  const s=G.s,el=$('prompt');
+  if(s.lp<=0){el.innerHTML='<div class="hd">クリア</div><div class="tx">解答と解説は「答えを見る」で確認できます。</div>';return}
+  if(!G.sel){const H={main:['メインフェイズ1','手札や場のカードを選んで使う。準備ができたら「バトルフェイズへ」。'],battle:['バトルフェイズ','攻撃するモンスターを選ぶ。速攻魔法はまだ使える。攻撃後に魔法や効果を使うなら「メインフェイズ2へ」。'],main2:['メインフェイズ2','もう攻撃はできない。魔法や効果でダメージを与えられるなら使う。']}[s.phase];el.innerHTML=`<div class="hd">${H[0]}</div><div class="tx">${H[1]}</div>`;return}
+  const c=findCard(G.sel.src),k=curKey(G.sel);
+  const text=`<div class="hd">${esc(c.name)}</div><div class="tx">${esc(c.text||'')}</div>`;
+  let body='';
+  if(!G.sel.acts.length){
+    let w='今は使えません。';
+    if(G.sel.src[0]==='o')w='相手のカード。攻撃対象にするには、自分のモンスターを先に選びます。';
+    else if(G.sel.src[0]==='g')w='墓地のモンスター。死者蘇生の対象にできます。';
+    else if(G.sel.src[0]==='s')w='墓地の魔法カード。聖なる魔術師のリバースで手札に戻せます。';
+    else if(G.sel.src[0]==='m'&&findCard(G.sel.src).pos==='set')w=s.phase==='battle'?'裏側のモンスターはバトルフェイズ中に反転召喚できません。':'このターンはもう反転召喚できません。';
+    else if(G.sel.src[0]==='x')w='エクストラデッキのモンスター。「融合」で融合召喚できます。';
+    else if(G.sel.src[0]==='m')w=s.phase==='main'?'攻撃はバトルフェイズで行います。':s.phase==='main2'?'メインフェイズ2では攻撃できません。':'このモンスターはもう攻撃できません。';
+    else if(c.kind==='monster')w=s.phase==='battle'?'バトルフェイズ中は召喚できません。':s.noSum?'スケープ・ゴートを使ったターンは召喚できません。':s.summoned?'通常召喚はターンに1回までです。':'リリースできるモンスターがいません。';
+    else if(c.sub!=='quick'&&s.phase==='battle')w='通常魔法・装備魔法はメインフェイズでしか使えません。';
+    else w='対象がいないため使えません。';
+    body=`<div class="tx warn" style="margin-top:6px">${w}</div>`;
+  }else if(k==='mode'){
+    const ms=[...new Set(G.sel.acts.map(a=>a.mode))];
+    body=`<div class="row">${ms.map(m=>`<button class="btn" data-mode="${esc(m)}">${esc(MODE[m]||G.sel.acts.find(a=>a.mode===m).label||m)}</button>`).join('')}<button class="btn ghost" id="cancel">やめる</button></div>`;
+  }else if(k==='opt'){
+    body=`<div class="row">${['ban','keep'].map(o=>`<button class="btn" data-opt="${o}">${OPT[o]}</button>`).join('')}<button class="btn ghost" id="cancel">やめる</button></div>`;
+  }else if(k){
+    const tz=new Set(G.sel.acts.map(a=>(a[k]||'')[0]));
+    const msg=k==='rel'?'リリースする自分のモンスターを選んでください。'
+      :G.sel.acts[0].kind==='envoy'?'除外する相手モンスターを選んでください。'
+      :G.sel.acts[0].t==='attack'?'攻撃対象を選んでください。'+(G.sel.acts.some(a=>a.tgt==='direct')?'直接攻撃は相手LPをタップ。':'')
+      :c.eff==='reborn'?'墓地から特殊召喚するモンスターを選んでください。'
+      :tz.has('o')&&tz.has('m')?'対象のモンスターを選んでください(自分・相手どちらも可)。'
+      :tz.has('o')?(c.eff&&c.eff.startsWith('destroy')?'破壊する相手モンスターを選んでください。':'対象の相手モンスターを選んでください。'):'対象の自分モンスターを選んでください。';
+    const none=G.sel.acts.some(a=>a[k]==='none')?`<button class="btn" data-none="${k}">${k==='tgt2'?'1体だけにする':'対象を選ばない'}</button>`:'';
+    body=`<div class="row"><span style="color:var(--sel)">${G.sel.acts[0].t==='flip'?(tz.has('s')?'手札に加える魔法カードを墓地から選んでください。':k==='tgt2'?'2体目を選んでください。':'リバース効果の対象を選んでください。'):msg}</span>${none}<button class="btn ghost" id="cancel">やめる</button></div>`;
+  }else{
+    body=`<div class="row"><button class="btn" id="go">${G.sel.acts[0].t==='flip'?'反転召喚する':G.sel.acts[0].t==='pos'?'攻撃表示にする':G.sel.acts[0].kind==='envoy'?'除外する':G.sel.acts[0].t==='ss'?'特殊召喚する':G.sel.acts[0].t==='summon'?'召喚する':'発動する'}</button><button class="btn ghost" id="cancel">やめる</button></div>`;
+  }
+  el.innerHTML=text+body;
+}
+
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-none],[data-opt],#toMain2,[data-mode],[data-id],#toBattle,#undo,#reset,#ans,#skip,#next,#go,#cancel,#rkOpen');if(!t)return;
+  if(t.dataset.mode)return void choose('mode',t.dataset.mode);
+  if(t.dataset.opt)return void choose('opt',t.dataset.opt);
+  if(t.dataset.none)return void choose(t.dataset.none,'none');
+  if(t.dataset.id)return clickId(t.dataset.id);
+  const id=t.id;
+  if(id==='rkOpen')return RKx()?.open();
+  if(!G.s&&id!=='next')return;
+  if(id==='toBattle')return act({t:'phase'});
+  if(id==='toMain2')return act({t:'phase2'});
+  if(id==='undo'&&G.hist.length){RKx()?.onFail('一手戻した');G.s=G.hist.pop();G.sel=null;return render()}
+  if(id==='reset'){RKx()?.onFail('最初からやり直した');G.s=init(G.cur);G.hist=[];G.sel=null;return render()}
+  if(id==='ans'){G.show=!G.show;if(G.show&&G.s.lp>0)RKx()?.onFail('答えを見た');return render()}
+  if(id==='skip'||id==='next')return nextPuzzle();
+  if(id==='go')return act(G.sel.acts[0]);
+  if(id==='cancel'){G.sel=null;return render()}
+});window.__dbg={get G(){return G},GEN,solve,init,act,load(p){loadPuzzle({...p,id:p.id||'dbg'})}};
+RKx()?.subscribe?.(()=>{const rb=$('rkBadge');if(rb)rb.innerHTML=RKx().badgeHTML()});
+window.claude?.hot?.snapshot?.(snap);
+const boot=d=>{
+  const ok=x=>x&&x.v===7&&Array.isArray(x.queue);
+  const sv=ok(d)?d:store.get(FLOW,null);
+  if(ok(sv)){G={...G,queue:sv.queue,cur:sv.cur,genN:sv.genN||0,hist:sv.hist||[],s:sv.s,show:!!sv.show};
+    if(G.cur&&G.s){RKx()?.onPuzzle(G.cur.id);render();ensureGen();return}
+    return nextPuzzle()}
+  const seen=store.get(SEEN,[]);G.queue=FIXED.filter(q=>!seen.includes(q.id));nextPuzzle();
+};
+window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
+}
+</script>
+<script type="text/plain" id="wk">
+const TR={pierce:'貫通',twice:'2回攻撃',direct:'直接攻撃',wall:'戦闘で破壊されない',reflect:'戦闘ダメージ反射',fragile:'対象で破壊',flipup:'攻撃されると攻撃表示に',envoy:'除外 or 連続攻撃',cannon:'リリースで500',ddl:'戦闘後に除外',ox:'獣・獣戦士・鳥獣に貫通',bmg:'墓地のBM1体につき+300',token:'トークン',marsh:'裏側で攻撃されると攻撃側に1000',bsg:'裏側の時、対象にする魔法を無効',flip:'リバース'};
+const EQN={mega:'巨大化',unite:'団結の力',mage:'魔導師の力',axe:'デーモンの斧',burial:'早すぎた埋葬'};
+const clone=s=>JSON.parse(JSON.stringify(s));
+const has=(m,t)=>(m.traits||[]).includes(t);
+const mon=(m,owner)=>({...m,owner:m.owner||owner||'me',base:m.base??m.atk,traits:[...(m.traits||[])],bonus:0,att:0,eq:[],eqc:[]});
+const faceUp=s=>s.mine.filter(x=>x.pos!=='set').length;
+const isMain=s=>s.phase==='main'||s.phase==='main2';
+const OXT=['獣','獣戦士','鳥獣'];
+function atkOf(m,s){
+  if(!s||!m.eq)return m.atk+(m.bonus||0);
+  let a=m.atk;
+  if(m.eq.includes('mega'))a=s.my<s.lp?m.atk*2:s.my>s.lp?Math.floor(m.atk/2):m.atk;
+  a+=m.bonus;
+  if(has(m,'bmg'))a+=300*s.grave.filter(g=>g.name==='ブラック・マジシャン').length;
+  for(const e of m.eq){if(e==='axe')a+=1000;if(e==='unite')a+=800*faceUp(s);if(e==='mage')a+=500*s.mine.reduce((n,x)=>n+x.eq.length,0)}
+  return Math.max(0,a);
+}
+function init(p){return{lp:p.lp,start:p.lp,my:p.my||8000,phase:'main',summoned:false,anySum:false,noSum:false,mine:p.mine.map(m=>mon(m,'me')),opp:p.opp.map(o=>({...o,owner:'opp',base:o.atk,traits:[...(o.traits||[])]})),hand:p.hand.map(c=>({...c})),grave:(p.grave||[]).map(g=>({owner:'me',...g})),sg:(p.sgrave||[]).map(c=>({...c})),extra:(p.extra||[]).map(x=>({...x})),log:[]}}
+function combos(arr,k){if(!k)return[[]];const r=[];arr.forEach((x,i)=>combos(arr.slice(i+1),k-1).forEach(c=>r.push([x,...c])));return r}
+function fusionOpts(s,h){
+  const r=[];const c=s.hand[h];
+  for(const x of s.extra){
+    const need=x.mats;const nm=need[0];if(need.some(n=>n!==nm))continue;
+    const hs=s.hand.map((y,i)=>i!==h&&y.kind==='monster'&&y.name===nm?'h'+i:null).filter(Boolean);
+    const ms=s.mine.map((y,i)=>y.name===nm?'m'+i:null).filter(Boolean);
+    const seen=new Set();
+    for(let nh=0;nh<=Math.min(hs.length,need.length);nh++){const nf=need.length-nh;if(nf>ms.length)continue;
+      for(const fc of combos(ms,nf)){const mats=[...hs.slice(0,nh),...fc];const key=x.name+mats.join(',');if(seen.has(key))continue;seen.add(key);
+        r.push({t:'spell',h,mode:x.name+'|'+mats.join(','),label:x.name+'(手札'+nh+'・場'+nf+(nf?':'+fc.map(f=>s.mine[+f.slice(1)].att?'攻撃済':'').filter(Boolean).join(''):'')+')'})}}
+  }
+  return r;
+}
+const allIds=s=>[...s.opp.map((_,j)=>'o'+j),...s.mine.map((_,j)=>'m'+j)];
+function oppFlipOpts(s){
+  const f=s.pend.k,all=allIds(s),r=[];
+  if(!all.length)return[{t:'oflip'}];
+  if(f==='penguin'){r.push({t:'oflip'});all.forEach((x,j)=>{r.push({t:'oflip',tgt:x});all.forEach((y,k)=>{if(k>j)r.push({t:'oflip',tgt:x,tgt2:y})})})}
+  else all.forEach(x=>r.push({t:'oflip',tgt:x}));
+  return r;
+}
+function flipOpts(s,a){
+  const m=s.mine[a],f=m.flip,r=[];const base={t:'flip',a};
+  const all=allIds(s);
+  if(f==='penguin'){r.push({...base,tgt:'none'});all.forEach((x,j)=>{r.push({...base,tgt:x,tgt2:'none'});all.forEach((y,k)=>{if(k>j)r.push({...base,tgt:x,tgt2:y})})})}
+  else if(f==='mite'||f==='hane')all.forEach(x=>r.push({...base,tgt:x}));
+  else if(f==='holy'){if(s.sg.length)s.sg.forEach((_,j)=>r.push({...base,tgt:'s'+j}));else r.push(base)}
+  else r.push(base);
+  return r;
+}
+function legal(s){
+  const r=[];if(s.lp<=0||s.my<=0)return r;
+  if(s.pend)return oppFlipOpts(s);
+  const main=isMain(s),canSum=!s.noSum&&s.mine.length<5;
+  if(s.phase==='main')r.push({t:'phase'});
+  s.hand.forEach((c,h)=>{
+    if(c.kind==='monster'){
+      if(!main||!canSum)return;
+      if(c.ss==='cyber'&&s.opp.length&&!s.mine.length)r.push({t:'ss',h});
+      if(s.summoned||c.tribute===2)return;
+      if(!c.tribute)r.push({t:'summon',h});
+      else s.mine.forEach((m,j)=>{if(!has(m,'token'))r.push({t:'summon',h,rel:'m'+j})});
+      return;
+    }
+    if(c.sub!=='quick'&&!main)return;
+    const e=c.eff,O=f=>s.opp.forEach((o,j)=>{if(!f||f(o))r.push({t:'spell',h,tgt:'o'+j})}),M=f=>s.mine.forEach((m,j)=>{if(m.pos!=='set'&&(!f||f(m)))r.push({t:'spell',h,tgt:'m'+j})});
+    const up=o=>o.pos!=='set';
+    if(e==='destroyMax'||e==='destroyMin'){const C2=s.opp.filter(up);if(!C2.length)return;const v=C2.map(o=>o[c.stat]);const x=e==='destroyMax'?Math.max(...v):Math.min(...v);O(o=>up(o)&&o[c.stat]===x)}
+    else if(e==='pump'||e==='shrink'||e==='chalice'){M();O(up)}
+    else if(e==='equip'||e==='grant')M();
+    else if(e==='doubleType'){if(s.mine.some(m=>m.type===c.type))r.push({t:'spell',h})}
+    else if(e==='ec'){s.opp.forEach((o,j)=>{if(!up(o))return;r.push({t:'spell',h,mode:'pos',tgt:'o'+j});s.mine.forEach((_,k)=>r.push({t:'spell',h,mode:'steal',rel:'m'+k,tgt:'o'+j}))})}
+    else if(e==='reborn'){if(canSum)s.grave.forEach((_,j)=>r.push({t:'spell',h,tgt:'g'+j}))}
+    else if(e==='burial'){if(canSum&&s.my>800)s.grave.forEach((g,j)=>{if(g.owner==='me')r.push({t:'spell',h,tgt:'g'+j})})}
+    else if(e==='moon')O(up);
+    else if(e==='crush')O(o=>o.pos!=='atk');
+    else if(e==='blackhole'){if(s.opp.length||s.mine.length)r.push({t:'spell',h})}
+    else if(e==='burn')r.push({t:'spell',h});
+    else if(e==='goat'){if(!s.anySum&&s.mine.length<=1)r.push({t:'spell',h})}
+    else if(e==='fusion'){if(canSum)r.push(...fusionOpts(s,h))}
+  });
+  if(main)s.mine.forEach((m,a)=>{
+    if(m.justSum||m.posChanged||m.att)return;
+    if(m.pos==='def')r.push({t:'pos',a});
+    if(m.pos==='set'&&!s.noSum)r.push(...flipOpts(s,a));
+  });
+  s.mine.forEach((m,a)=>{
+    if(m.pos==='set')return;
+    if(main&&has(m,'cannon'))s.mine.forEach((_,j)=>r.push({t:'eff',a,kind:'cannon',rel:'m'+j}));
+    if(s.phase==='main'&&has(m,'envoy')&&!m.used)s.opp.forEach((_,j)=>r.push({t:'eff',a,kind:'envoy',tgt:'o'+j}));
+  });
+  if(s.phase==='battle'){
+    const pend=s.mine.find(m=>m.pend);
+    s.mine.forEach((m,a)=>{
+      const lim=(has(m,'twice')?2:1)+(m.pend?1:0);
+      if(m.att>=lim||(m.pos&&m.pos!=='atk')||m.noatk)return;
+      const T=[...s.opp.map((_,j)=>'o'+j)];if(!s.opp.length||has(m,'direct'))T.push('direct');
+      T.forEach(t=>{if(has(m,'ddl')&&t!=='direct'){r.push({t:'attack',a,tgt:t,opt:'ban'});r.push({t:'attack',a,tgt:t,opt:'keep'})}else r.push({t:'attack',a,tgt:t})});
+    });
+    const m2=s.hand.some(c=>c.kind==='monster'||c.sub!=='quick')||s.mine.some(m=>has(m,'cannon'));
+    if(m2)r.push({t:'phase2'});
+  }
+  return r;
+}
+const ix=v=>+v.slice(1);
+function apply(s0,act){
+  const s=clone(s0),L=x=>s.log.push(x);
+  const toGrave=m=>{if(has(m,'token'))return;s.grave.push({name:m.name,atk:m.base??m.atk,def:m.def,type:m.type,traits:(m.traits||[]).filter(t=>!(m.gp&&t==='pierce')),text:m.text,owner:m.owner||'me'})};
+  const leave=m=>{(m.eqc||[]).forEach(c=>s.sg.push(c));m.eqc=[]};
+  const killMine=m=>{s.mine.splice(s.mine.indexOf(m),1);leave(m);toGrave(m)};
+  const killOpp=o=>{s.opp.splice(s.opp.indexOf(o),1);toGrave(o)};
+  const banish=o=>{const A=s.opp.includes(o)?s.opp:s.mine;A.splice(A.indexOf(o),1);leave(o)};
+  const bounce=o=>{const A=s.opp.includes(o)?s.opp:s.mine;A.splice(A.indexOf(o),1);leave(o);if(A===s.mine&&!has(o,'token')&&o.owner==='me')s.hand.push({kind:'monster',name:o.name,atk:o.base??o.atk,def:o.def,type:o.type,traits:(o.traits||[]).filter(t=>!(o.gp&&t==='pierce')),text:o.text,flip:o.flip,tribute:o.tribute})};
+  const dmg=(n,why)=>{if(n<=0)return;s.lp=Math.max(0,s.lp-n);L(why+' → '+n+' ダメージ(相手LP '+s.lp+')')};
+  const sum=m=>{s.anySum=true;m.justSum=1;s.mine.push(m)};
+  const sT=id=>id&&id!=='none'?(id[0]==='m'?s.mine[ix(id)]:id[0]==='o'?s.opp[ix(id)]:null):null;
+  if(act.t==='phase'){s.phase='battle';L('バトルフェイズへ');return s}
+  if(act.t==='phase2'){s.phase='main2';s.mine.forEach(m=>m.pend=false);L('メインフェイズ2へ');return s}
+  if(act.t==='ss'||act.t==='summon'){
+    const c=s.hand.splice(act.h,1)[0];
+    if(act.t==='summon')s.summoned=true;
+    if(act.rel){const r=s.mine[ix(act.rel)];killMine(r);L(r.name+' をリリース')}
+    sum(mon({name:c.name,atk:c.atk,def:c.def,type:c.type,traits:c.traits,text:c.text,bonus0:c.bonus0}));
+    const nm=s.mine[s.mine.length-1];if(c.bonus0)nm.bonus+=c.bonus0;
+    L(c.name+' を'+(act.t==='ss'?'特殊':act.rel?'アドバンス':'通常')+'召喚(攻撃力 '+atkOf(nm,s)+')');return s;
+  }
+  if(act.t==='oflip'){const p=s.pend;s.pend=null;const ts=[sT(act.tgt),sT(act.tgt2)].filter(Boolean);
+    if(!ts.length){L('相手の '+p.name+' のリバース:対象なし');return s}
+    if(p.k==='mite'){const T=ts[0];if(s.opp.includes(T))killOpp(T);else killMine(T);L('相手の '+p.name+' のリバース:'+T.name+' を破壊')}
+    else{ts.forEach(bounce);L('相手の '+p.name+' のリバース:'+ts.map(t=>t.name).join('と')+' を手札に戻す')}
+    return s}
+  if(act.t==='pos'){const m=s.mine[act.a];m.pos='atk';m.posChanged=1;L(m.name+' を攻撃表示に変更');return s}
+  if(act.t==='flip'){
+    const m=s.mine[act.a];m.pos='atk';m.posChanged=1;s.anySum=true;L(m.name+' を反転召喚(攻撃力 '+atkOf(m,s)+')');
+    const T1=sT(act.tgt),T2=sT(act.tgt2);
+    if(m.flip==='penguin'){const ts=[T1,T2].filter(Boolean);ts.forEach(bounce);L(m.name+' のリバース:'+(ts.length?ts.map(t=>t.name).join('と')+' を手札に戻す':'対象を選ばない'))}
+    if(m.flip==='hane'&&T1){bounce(T1);L(m.name+' のリバース:'+T1.name+' を手札に戻す')}
+    if(m.flip==='mite'&&T1){if(s.opp.includes(T1))killOpp(T1);else killMine(T1);L(m.name+' のリバース:'+T1.name+' を破壊')}
+    if(m.flip==='holy'&&act.tgt){const c=s.sg.splice(ix(act.tgt),1)[0];s.hand.push(c);L(m.name+' のリバース:墓地の '+c.name+' を手札に加える')}
+    return s;
+  }
+  if(act.t==='eff'){
+    const m=s.mine[act.a];
+    if(act.kind==='cannon'){const R=s.mine[ix(act.rel)];killMine(R);L(m.name+':'+R.name+' をリリース');dmg(500,m.name+' の効果');return s}
+    if(act.kind==='envoy'){const T=s.opp[ix(act.tgt)];banish(T);m.used=1;m.noatk=1;L(m.name+':'+T.name+' を除外(このターン攻撃できない)');return s}
+  }
+  if(act.t==='spell'){
+    const c=s.hand.splice(act.h,1)[0],e=c.eff,k=act.tgt&&act.tgt[0];
+    const T=k==='m'?s.mine[ix(act.tgt)]:k==='o'?s.opp[ix(act.tgt)]:null;
+    const P=x=>L(c.name+':'+x);
+    if(c.sub!=='equip'&&e!=='burial')s.sg.push(c);
+    if(k==='o'&&has(T,'bsg')&&T.pos==='set'){if(c.sub==='equip')s.sg.push(c);P('裏側の '+T.name+' に発動を無効にされた');return s}
+    if(e==='destroyMax'||e==='destroyMin'){killOpp(T);P(T.name+' を破壊');return s}
+    if(k==='o'&&has(T,'fragile')){killOpp(T);P(T.name+' は効果の対象になったので破壊された');return s}
+    if(e==='pump'){T.bonus=(T.bonus||0)+c.n;if(k==='o')T.atk+=c.n;P(T.name+' の攻撃力 +'+c.n+'('+(k==='m'?atkOf(T,s):T.atk)+')')}
+    if(e==='shrink'){const d=Math.floor(T.base/2);if(k==='o')T.atk-=d;else T.bonus-=d;P(T.name+' の元々の攻撃力を半分に('+(k==='m'?atkOf(T,s):T.atk)+')')}
+    if(e==='chalice'){T.traits=T.traits.filter(t=>t==='token');T.bonus=(T.bonus||0)+400;if(k==='o')T.atk+=400;T.negated=1;P(T.name+' の攻撃力 +400、効果を無効化('+(k==='m'?atkOf(T,s):T.atk)+')')}
+    if(e==='equip'){T.eq.push(c.q);T.eqc.push(c);P(T.name+' に装備('+atkOf(T,s)+')')}
+    if(e==='grant'){T.traits.push(c.trait);T.gp=1;T.eq.push('meteor');T.eqc.push(c);P(T.name+' に装備して「'+TR[c.trait]+'」')}
+    if(e==='doubleType'){s.mine.filter(m=>m.type===c.type&&m.pos!=='set').forEach(m=>{m.bonus+=atkOf(m,s)});P(c.type+'族の攻撃力が倍に')}
+    if(e==='ec'&&act.mode==='pos'){T.pos=T.pos==='atk'?'def':'atk';P(T.name+' を'+(T.pos==='atk'?'攻撃':'守備')+'表示に')}
+    if(e==='ec'&&act.mode==='steal'){const R=s.mine[ix(act.rel)];killMine(R);s.opp.splice(s.opp.indexOf(T),1);s.mine.push({...mon(T,'opp'),pos:'atk'});P(R.name+' をリリースし '+T.name+' のコントロールを得た')}
+    if(e==='reborn'){const g=s.grave.splice(ix(act.tgt),1)[0];sum(mon({...g,owner:'me'}));P(g.name+' を墓地から特殊召喚(攻撃力 '+g.atk+')')}
+    if(e==='burial'){const g=s.grave.splice(ix(act.tgt),1)[0];s.my-=800;const m=mon(g,'me');m.eq.push('burial');m.eqc.push(c);sum(m);P('800LP払い('+'自分LP '+s.my+')、'+g.name+' を特殊召喚して装備')}
+    if(e==='moon'){T.pos='set';T.posChanged=1;P(T.name+' を裏側守備表示に')}
+    if(e==='crush'){killOpp(T);P(T.name+' を破壊')}
+    if(e==='blackhole'){[...s.mine].forEach(killMine);[...s.opp].forEach(killOpp);P('フィールドのモンスターをすべて破壊')}
+    if(e==='burn')dmg(c.n,c.name);
+    if(e==='goat'){s.noSum=true;for(let i=0;i<4;i++)s.mine.push({...mon({name:'羊トークン',atk:0,def:0,type:'獣',traits:['token'],text:'スケープ・ゴートで出たトークン。アドバンス召喚のリリースにはできない。'}),pos:'def'});P('羊トークン4体を守備表示で特殊召喚')}
+    if(e==='fusion'){const [name,ms]=act.mode.split('|');const ids=ms.split(',');const x=s.extra.find(y=>y.name===name);
+      const hi=ids.filter(i=>i[0]==='h').map(ix).sort((a,b)=>b-a),mi=ids.filter(i=>i[0]==='m').map(ix).map(i=>s.mine[i]);
+      const adj=i=>i>act.h?i-1:i;hi.map(adj).sort((a,b)=>b-a).forEach(i=>{const y=s.hand.splice(i,1)[0];toGrave(y)});mi.forEach(killMine);
+      s.extra.splice(s.extra.indexOf(x),1);sum(mon(x,'me'));P(name+' を融合召喚(攻撃力 '+x.atk+')')}
+    return s;
+  }
+  const m=s.mine[act.a];m.att++;const A=atkOf(m,s);
+  if(!m.pend)s.mine.forEach(x=>{if(x!==m)x.pend=false});
+  const usedPend=m.pend&&m.att>((has(m,'twice')?2:1));if(m.pend&&usedPend)m.pend=false;
+  const pierce=has(m,'pierce')||(s.mine.some(x=>has(x,'ox'))&&OXT.includes(m.type));
+  const meHit=(n,why)=>{if(n<=0)return;if(has(m,'reflect')){s.lp=Math.max(0,s.lp-n);L(why+' → 反射して相手に '+n+' ダメージ(相手LP '+s.lp+')')}else{s.my=Math.max(0,s.my-n);L(why+' → 自分が '+n+' ダメージ(自分LP '+s.my+')')}};
+  if(act.tgt==='direct'){dmg(A,m.name+'('+A+')の直接攻撃');return s}
+  const o=s.opp[ix(act.tgt)];let killed=false;
+  const kO=()=>{if(has(o,'wall'))L(o.name+' は戦闘では破壊されない');else{killOpp(o);killed=true;L(o.name+' を破壊')}};
+  if(o.pos==='atk'){
+    if(A>o.atk){dmg(A-o.atk,m.name+'('+A+')が '+o.name+'('+o.atk+')を攻撃');kO()}
+    else if(A===o.atk){L(m.name+' と '+o.name+' が相打ち('+A+')');killMine(m);kO()}
+    else{meHit(o.atk-A,m.name+'('+A+')が '+o.name+'('+o.atk+')に返り討ち');killMine(m)}
+  }else{
+    const wasSet=o.pos==='set';if(wasSet){o.pos='def';L(o.name+' が表になった')}
+    if(A>o.def){L(m.name+'('+A+')が守備表示の '+o.name+'(守'+o.def+')を攻撃');if(pierce)dmg(A-o.def,'貫通');kO()}
+    else if(A===o.def)L(m.name+'('+A+')と守備力 '+o.def+' が同じ。何も起きない');
+    else meHit(o.def-A,m.name+'('+A+')は守備力 '+o.def+' に跳ね返された');
+    if(wasSet&&o.flip&&!o.negated)s.pend={k:o.flip,name:o.name};
+    if(wasSet&&has(o,'marsh')){s.my=Math.max(0,s.my-1000);L(o.name+' の効果 → 自分が 1000 ダメージ(自分LP '+s.my+')')}
+    if(has(o,'flipup')&&s.opp.includes(o)&&o.pos==='def'){o.pos='atk';L(o.name+' は攻撃されたので攻撃表示になった')}
+  }
+  if(act.opt==='ban'){if(s.opp.includes(o))banish(o);if(s.mine.includes(m))banish(m);L(m.name+' の効果:'+o.name+' と '+m.name+' を除外')}
+  if(killed&&has(m,'envoy')&&!m.used&&s.mine.includes(m)){m.used=1;m.pend=true;L(m.name+' はもう1度続けて攻撃できる')}
+  return s;
+}
+function solve(s,memo=new Map(),cap=Infinity){
+  if(memo.size>cap)throw new Error('cap');
+  const k=JSON.stringify([s.lp,s.my,s.phase,s.summoned,s.noSum,s.anySum,s.mine,s.opp,s.hand,s.grave,s.extra,s.sg,s.pend]);
+  if(memo.has(k))return memo.get(k);
+  if(s.pend&&s.lp>0&&s.my>0){let w=null;for(const a of legal(s)){const n=apply(s,a);const r=solve(n,memo,cap);const d=(s.lp-n.lp)+r.d;if(!w||d<w.d)w={d,path:[a,...r.path]}}memo.set(k,w);return w}
+  let best={d:0,path:[]};
+  for(const a of legal(s)){const n=apply(s,a);if(n.my<=0)continue;const r=solve(n,memo,cap);const d=(s.lp-n.lp)+r.d;if(d>best.d)best={d,path:[a,...r.path]}}
+  memo.set(k,best);return best;
+}
+
+const C={
+BEWD:{name:'青眼の白龍',atk:3000,def:2500,type:'ドラゴン',text:'通常モンスター。レベル8。'},
+BM:{name:'ブラック・マジシャン',atk:2500,def:2100,type:'魔法使い',text:'通常モンスター。レベル7。'},
+HARPY:{name:'ハーピィ・レディ',atk:1300,def:1400,type:'鳥獣',text:'通常モンスター。レベル4。'},
+MARSH:{name:'マシュマロン',atk:300,def:500,type:'天使',traits:['wall','marsh'],text:'戦闘では破壊されない。裏側表示のこのカードを攻撃したモンスターのコントローラーは、ダメージ計算後に1000ダメージを受ける。'},
+REAPER:{name:'魂を削る死霊',atk:300,def:200,type:'アンデット',traits:['wall','fragile'],text:'戦闘では破壊されない。魔法・罠・効果モンスターの効果の対象になった時、このカードを破壊する。'},
+BSG:{name:'ビッグ・シールド・ガードナー',atk:100,def:2600,type:'戦士',traits:['flipup','bsg'],text:'裏側表示のこのカードを対象とする魔法カードの発動を無効にする。このカードが攻撃された場合、ダメージステップ終了時に攻撃表示になる。'},
+WOLF:{name:'ジェネティック・ワーウルフ',atk:2000,def:100,type:'獣戦士',text:'通常モンスター。レベル4。'},
+ELF:{name:'エルフの剣士',atk:1400,def:1200,type:'戦士',text:'通常モンスター。レベル4。'},
+AMAZ:{name:'アマゾネスの剣士',atk:1500,def:1600,type:'戦士',traits:['reflect'],text:'このカードの戦闘によって自分が受ける戦闘ダメージは、代わりに相手が受ける。'},
+SKULL:{name:'デーモンの召喚',atk:2500,def:1200,type:'悪魔',text:'通常モンスター。レベル6(召喚にはリリース1体)。'},
+CD:{name:'サイバー・ドラゴン',atk:2100,def:1600,type:'機械',text:'相手フィールドにモンスターが存在し、自分フィールドにモンスターが存在しない場合、手札から特殊召喚できる。(通常召喚ならリリース1体)'},
+LEG:{name:'レッグル',atk:300,def:350,type:'昆虫',traits:['direct'],text:'このカードは相手に直接攻撃できる。'},
+TOSSHIN:{kind:'spell',sub:'quick',eff:'pump',n:700,name:'突進',text:'速攻魔法。表側表示モンスター1体の攻撃力をターン終了時まで700アップ。'},
+SHRINK:{kind:'spell',sub:'quick',eff:'shrink',name:'収縮',text:'速攻魔法。表側表示モンスター1体の元々の攻撃力をターン終了時まで半分にする。'},
+LIMIT:{kind:'spell',sub:'quick',eff:'doubleType',type:'機械',name:'リミッター解除',text:'速攻魔法。自分フィールドの表側表示の機械族モンスター全ての攻撃力を倍にする。(エンドフェイズの破壊はこの問題では関係なし)'},
+FISSURE:{kind:'spell',sub:'normal',eff:'destroyMin',stat:'atk',name:'地割れ',text:'相手フィールドの攻撃力が一番低い表側表示モンスター1体を破壊する。'},
+SMASH:{kind:'spell',sub:'normal',eff:'destroyMax',stat:'def',name:'地砕き',text:'相手フィールドの守備力が一番高い表側表示モンスター1体を破壊する。'},
+MEGA:{kind:'spell',sub:'equip',eff:'equip',q:'mega',name:'巨大化',text:'装備魔法。自分のLPが相手より少ない場合、装備モンスターの元々の攻撃力を倍にする。多い場合は半分にする。'},
+UNITE:{kind:'spell',sub:'equip',eff:'equip',q:'unite',name:'団結の力',text:'装備魔法。自分フィールドの表側表示モンスター1体につき、装備モンスターの攻撃力を800アップ。'},
+MAGE:{kind:'spell',sub:'equip',eff:'equip',q:'mage',name:'魔導師の力',text:'装備魔法。自分フィールドの魔法・罠カード1枚につき、装備モンスターの攻撃力を500アップ。'},
+AXE:{kind:'spell',sub:'equip',eff:'equip',q:'axe',name:'デーモンの斧',text:'装備魔法。装備モンスターの攻撃力を1000アップ。'},
+METEOR:{kind:'spell',sub:'equip',eff:'grant',trait:'pierce',name:'メテオ・ストライク',text:'装備魔法。装備モンスターが守備表示モンスターを攻撃した時、攻撃力が守備力を超えた分の戦闘ダメージを与える。'},
+EC:{kind:'spell',sub:'quick',eff:'ec',name:'エネミーコントローラー',text:'速攻魔法。次の効果から1つを選ぶ。●相手の表側表示モンスター1体の表示形式を変更する。●自分モンスター1体をリリースし、相手の表側表示モンスター1体のコントロールをエンドフェイズまで得る。'},
+REBORN:{kind:'spell',sub:'normal',eff:'reborn',name:'死者蘇生',text:'自分または相手の墓地のモンスター1体を自分フィールドに特殊召喚する。'},
+};
+const A=o=>({...o,pos:'atk'}),D=o=>({...o,pos:'def'}),H=o=>({...o,kind:'monster'});
+C.CTD={mats:['サイバー・ドラゴン','サイバー・ドラゴン'],name:'サイバー・ツイン・ドラゴン',atk:2800,def:2100,type:'機械',traits:['twice'],text:'融合モンスター。1度のバトルフェイズ中に2回攻撃できる。'};
+Object.assign(C,{
+GOBLIN:{name:'ゴブリン突撃部隊',atk:2300,def:0,type:'戦士',text:'レベル4。(攻撃後に守備表示になる効果はこの問題では関係なし)'},
+CED:{mats:['サイバー・ドラゴン','サイバー・ドラゴン','サイバー・ドラゴン'],name:'サイバー・エンド・ドラゴン',atk:4000,def:2800,type:'機械',traits:['pierce'],text:'融合モンスター(サイバー・ドラゴン×3)。守備表示モンスターを攻撃した時、攻撃力が守備力を超えた分の戦闘ダメージを与える。'},
+BEUD:{mats:['青眼の白龍','青眼の白龍','青眼の白龍'],name:'青眼の究極竜',atk:4500,def:3800,type:'ドラゴン',text:'融合モンスター(青眼の白龍×3)。'},
+ENVOY:{name:'カオス・ソルジャー −開闢の使者−',atk:3000,def:2500,type:'戦士',traits:['envoy'],text:'1ターンに1度、どちらかを選ぶ。●フィールドのモンスター1体を除外する(このターン、このカードは攻撃できない)。●このカードの攻撃で相手モンスターを破壊した時、もう1度だけ続けて攻撃できる。'},
+BMG:{name:'ブラック・マジシャン・ガール',atk:2000,def:1700,type:'魔法使い',traits:['bmg'],text:'お互いの墓地の「ブラック・マジシャン」1体につき、攻撃力が300アップする。'},
+OX:{name:'激昂のミノタウルス',atk:1700,def:1000,type:'獣戦士',traits:['ox'],text:'自分の獣族・獣戦士族・鳥獣族モンスターが守備表示モンスターを攻撃した時、攻撃力が守備力を超えた分の戦闘ダメージを与える。'},
+CANNON:{name:'キャノン・ソルジャー',atk:1400,def:1300,type:'機械',traits:['cannon'],text:'メインフェイズに、自分のモンスター1体をリリースして発動できる。相手に500ダメージ。(何度でも)'},
+DDL:{name:'異次元の女戦士',atk:1500,def:1600,type:'戦士',traits:['ddl'],text:'このカードが相手モンスターと戦闘を行った時、そのモンスターとこのカードを除外できる。'},
+FUSION:{kind:'spell',sub:'normal',eff:'fusion',name:'融合',text:'手札・自分フィールドから融合素材を墓地へ送り、融合モンスター1体を融合召喚する。'},
+CHALICE:{kind:'spell',sub:'quick',eff:'chalice',name:'禁じられた聖杯',text:'速攻魔法。フィールドの表側表示モンスター1体の攻撃力をターン終了時まで400アップし、効果を無効にする。'},
+MOON:{kind:'spell',sub:'quick',eff:'moon',name:'月の書',text:'速攻魔法。フィールドの表側表示モンスター1体を裏側守備表示にする。'},
+BURIAL:{kind:'spell',sub:'equip',eff:'burial',name:'早すぎた埋葬',text:'装備魔法。800LPを払い、自分の墓地のモンスター1体を攻撃表示で特殊召喚し、このカードを装備する。'},
+BHOLE:{kind:'spell',sub:'normal',eff:'blackhole',name:'ブラック・ホール',text:'フィールドのモンスターをすべて破壊する。'},
+CRUSH:{kind:'spell',sub:'normal',eff:'crush',name:'シールドクラッシュ',text:'フィールドの守備表示モンスター1体を破壊する。'},
+OOKAZI:{kind:'spell',sub:'normal',eff:'burn',n:800,name:'昼夜の大火事',text:'相手に800ダメージを与える。'},
+GOAT:{kind:'spell',sub:'quick',eff:'goat',name:'スケープ・ゴート',text:'速攻魔法。羊トークン(攻0/守0)4体を守備表示で特殊召喚する。このカードを発動するターン、自分は召喚・反転召喚・特殊召喚できない。'},
+});
+Object.assign(C,{
+PENGUIN:{name:'ペンギン・ソルジャー',atk:750,def:500,type:'水',flip:'penguin',traits:['flip'],text:'リバース:フィールドのモンスターを2体まで選んで持ち主の手札に戻す。'},
+MITE:{name:'人喰い虫',atk:450,def:600,type:'昆虫',flip:'mite',traits:['flip'],text:'リバース:フィールドのモンスター1体を選んで破壊する。'},
+HANE:{name:'ハネハネ',atk:450,def:500,type:'獣',flip:'hane',traits:['flip'],text:'リバース:フィールドのモンスター1体を選んで持ち主の手札に戻す。'},
+HOLY:{name:'聖なる魔術師',atk:300,def:400,type:'魔法使い',flip:'holy',traits:['flip'],text:'リバース:自分の墓地の魔法カード1枚を選んで手札に加える。'},
+});
+
+const GEN={
+rng(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}},
+OPP:['BEWD','BM','HARPY','MARSH','REAPER','BSG','SKULL','WOLF','ELF','CD','AMAZ','GOBLIN','MITE','PENGUIN','HANE'],
+MINE:['BM','WOLF','ELF','AMAZ','LEG','CD','CTD','BEWD','SKULL','HARPY','GOBLIN','ENVOY','BMG','OX','CANNON','DDL','PENGUIN','MITE','HANE','HOLY'],
+HANDM:['WOLF','ELF','AMAZ','LEG','SKULL','CD','GOBLIN','OX','CANNON','DDL'],
+SPELLS:['TOSSHIN','SHRINK','LIMIT','FISSURE','SMASH','MEGA','UNITE','MAGE','AXE','METEOR','EC','REBORN','FUSION','CHALICE','MOON','BURIAL','BHOLE','CRUSH','OOKAZI','GOAT'],
+GRAVE:['BM','CD','BEWD','SKULL','WOLF'],
+candidate(r){
+  const pick=a=>a[Math.floor(r()*a.length)],int=(a,b)=>a+Math.floor(r()*(b-a+1));
+  const opp=[];for(let i=int(1,3);i--;){const k=pick(GEN.OPP);const w=k==='MARSH'||k==='REAPER'||k==='BSG'||!!C[k].flip;const x=r();opp.push({...C[k],pos:w?(x<.45?'def':x<.85?'set':'atk'):(x<.15?'def':x<.3?'set':'atk')})}
+  const mine=[];for(let i=int(0,3);i--;){const m={...C[pick(GEN.MINE)]};const x=r();if(m.flip)m.pos='set';else if(x<.15)m.pos='def';else if(x<.22)m.pos='set';mine.push(m)}
+  const hand=[];const used=new Set();
+  for(let i=int(2,4);i--;){const s=pick(GEN.SPELLS);if(used.has(s))continue;used.add(s);hand.push({...C[s]})}
+  if(r()<.4){const k=pick(GEN.HANDM);const m={...C[k],kind:'monster'};if(k==='SKULL')m.tribute=1;if(k==='CD'){m.ss='cyber';m.tribute=1}hand.push(m)}
+  if(used.has('MEGA')&&(used.has('LIMIT')||used.has('SHRINK')))return null;
+  let extra=[];
+  if(used.has('FUSION')){
+    if(r()<.7){extra=[{...C.CTD},{...C.CED}];mine.push({...C.CD});hand.push({...C.CD,kind:'monster',ss:'cyber',tribute:1});if(r()<.5)mine.push({...C.CD})}
+    else{extra=[{...C.BEUD}];mine.push({...C.BEWD});hand.push({...C.BEWD,kind:'monster',tribute:2})}
+    if(mine.length>5)return null;
+  }
+  if(mine.some(m=>m.name==='ブラック・マジシャン・ガール')&&r()<.6)opp.push({...C.BM,pos:r()<.5?'atk':'def'});
+  if(used.has('LIMIT')&&![...mine,...hand].some(m=>m.type==='機械'))return null;
+  if(!mine.length&&!hand.some(c=>c.kind==='monster'))return null;
+  const grave=used.has('REBORN')||used.has('BURIAL')?[{...C[pick(GEN.GRAVE)],owner:used.has('BURIAL')||r()<.5?'me':'opp'}]:[];
+  if(opp.length>5)return null;
+  const my=pick([2000,3000,4000,5000,6000,7000,8000]);
+  const sgrave=mine.some(m=>m.flip==='holy')&&r()<.7?[{...C[pick(GEN.SPELLS.filter(x=>!used.has(x)&&x!=='MEGA'&&x!=='FUSION'))]}]:[];
+  return{my,opp,mine,grave,hand,extra,sgrave};
+},
+exactLP(p){
+  let L=GEN.sv({...p,lp:99999}).d;
+  for(let i=0;i<6;i++){const d=GEN.sv({...p,lp:L}).d;if(d>=L)break;L=d}
+  if(L<=0||GEN.sv({...p,lp:L}).d<L)return 0;
+  while(GEN.sv({...p,lp:L+100}).d>=L+100)L+=100;
+  return L;
+},
+actKey(s,a){const n=(id)=>id==null?'':id==='direct'?'直接':id[0]==='m'?s.mine[+id.slice(1)].name:id[0]==='o'?s.opp[+id.slice(1)].name:id[0]==='g'?s.grave[+id.slice(1)].name:'';
+  if(a.t==='attack')return s.mine[a.a].name+'>'+n(a.tgt);
+  if(a.t==='phase'||a.t==='phase2'||a.t==='oflip')return '';
+  if(a.t==='pos')return s.mine[a.a].name+'#pos';
+  if(a.t==='flip')return s.mine[a.a].name+'#flip>'+n(a.tgt)+n(a.tgt2)+(a.tgt&&a.tgt[0]==='s'?s.sg[+a.tgt.slice(1)].name:'');
+  if(a.t==='eff')return s.mine[a.a].name+'#'+a.kind+n(a.rel)+'>'+n(a.tgt);
+  return s.hand[a.h].name+':'+(a.mode||'')+n(a.rel)+'>'+n(a.tgt)},
+enumerate(p,cap){
+  let win=0,tot=0;const plans=new Map();let over=false;
+  (function dfs(s,keys){if(over)return;const L=s.pend&&s.lp>0?[GEN.sv(s).path[0]]:legal(s);let any=false;
+    for(const a of L){const n=apply(s,a);if(n.my<=0)continue;any=true;dfs(n,a.t==='phase'||a.t==='phase2'?keys:[...keys,GEN.actKey(s,a)]);if(over)return}
+    if(!any){if(++tot>cap){over=true;return}if(s.lp<=0){win++;const k=keys.slice().sort().join('|');if(!plans.has(k))plans.set(k,s.log)}}})(init(p),[]);
+  return over?null:{win,tot,plans};
+},
+evaluate(p,lvl){try{return GEN.ev(p,lvl)}catch(e){if(e.message==='cap')return null;throw e}},
+sv(p){return solve(p.phase?p:init(p),new Map(),25000)},
+ev(p,lvl){
+  const T={3:{plans:8,ratio:.02,base:.7,minL:3000},4:{plans:4,ratio:.006,base:.6,minL:4000},5:{plans:2,ratio:.002,base:.5,minL:5000}}[lvl];
+  const L=GEN.exactLP(p);if(!L||L<T.minL||L>20000)return null;
+  const q={...p,lp:L};
+  const base=GEN.sv({...q,hand:[]}).d;if(base>L*T.base)return null;
+  const best=GEN.sv(q);let x=init(q);const used=new Set();best.path.forEach(a=>{if(a.h!==undefined)used.add(x.hand[a.h].name);x=apply(x,a)});
+  if(used.size<2)return null;
+  const e=GEN.enumerate(q,80000);if(!e)return null;
+  if(e.plans.size>T.plans||e.win/e.tot>T.ratio)return null;
+  return{...q,sol:x.log,plans:e.plans.size,ratio:e.win/e.tot,unused:p.hand.filter(c=>!used.has(c.name)).map(c=>c.name)};
+},
+};
+
+onmessage=e=>{const{lvl,seed}=e.data;let n=0;for(;;){const s=seed+n++;const p=GEN.candidate(GEN.rng(s));if(!p)continue;postMessage({prog:n});const r=GEN.evaluate(p,lvl);if(r){postMessage({done:r,seed:s,lvl,job:seed});return}}};
+</script>
+
+</body></html>
