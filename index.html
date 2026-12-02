@@ -241,6 +241,9 @@ header.top .logo-tag{font-size:6.5px;letter-spacing:.3em}
 .trapban{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);z-index:60;pointer-events:none;padding:12px 22px;border-radius:14px;background:linear-gradient(160deg,#c04a8c,#5c1a45);border:2px solid #ffd0ea;color:#fff;font-weight:800;font-size:clamp(16px,4.5vw,22px);white-space:nowrap;box-shadow:0 10px 30px #0009}
 .card.mon.nrm{background:linear-gradient(160deg,#d9b650,#7a5f18)}
 .card.mon.ex{background:linear-gradient(160deg,#8d5bb5,#4f2d6e)}
+/* 裏側表示: カードの裏のような紺の斜線。中身(名前・数値)は見えたまま */
+.card.mon.set{background:repeating-linear-gradient(135deg,#474f80 0 6px,#3a416c 6px 12px)}
+.card.mon.set:not(.pick){border-color:#aab4e8}
 .card .nm{font-weight:800;font-size:clamp(11px,1.6vw,14px);word-break:keep-all;overflow-wrap:anywhere;text-shadow:0 1px 0 #0006}
 .card .art{flex:1;border-radius:6px;background:#00000038;display:grid;place-items:center;font:700 clamp(10px,1.5vw,12px)/1.25 "M PLUS Rounded 1c",sans-serif;color:#fff;text-align:center;padding:2px}
 .card .st{font:800 clamp(12px,1.9vw,16px)/1 "M PLUS Rounded 1c",sans-serif;display:flex;justify-content:space-between;gap:2px 4px;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
@@ -1404,6 +1407,7 @@ function cardHTML(m,id,side){
   const isM=!m.kind||m.kind==='monster';
   const cls=['card',isM?'mon':'spl'];
   if((side==='opp'||side==='mine')&&(m.pos==='def'||m.pos==='set'))cls.push('def');
+  if((side==='opp'||side==='mine')&&m.pos==='set')cls.push('set');
   if(side==='grave'||side==='extra'||side==='sgrave')cls.push('gv');
   if(isM&&(side==='extra'||m.mats))cls.push('ex');
   else if(isM&&/^通常モンスター/.test(m.text||''))cls.push('nrm');
