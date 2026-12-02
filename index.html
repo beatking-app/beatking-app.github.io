@@ -154,19 +154,19 @@ header p{margin:4px 0 0;color:var(--mut);font-weight:700}
 .card .st{font:800 clamp(12px,1.9vw,16px)/1 "M PLUS Rounded 1c",sans-serif;display:flex;justify-content:space-between;gap:2px 4px;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
 .card .st small{font-size:.75em;color:#ffe9a8}
 .card .up{color:#ffe27a}
-.card.def{aspect-ratio:5/4;width:clamp(116px,33vw,150px);overflow:hidden}
-.card.def .nm{word-break:normal}
-.card.def .art{line-height:1.2}
-.card .pos{float:right;margin:-5px -5px 2px 4px;font:800 10px/1 "M PLUS Rounded 1c",sans-serif;padding:4px 5px 4px 6px;border-radius:0 7px 0 8px;background:#00000073;color:#ffe27a}
+.card.def{aspect-ratio:8/7;width:clamp(104px,30vw,150px);overflow:hidden;padding:4px 5px;gap:2px}
+.card.def .nm{word-break:normal;font-size:clamp(10px,1.5vw,13px)}
+.card.def .art{line-height:1.15}
+.card .pos{float:right;margin:-4px -5px 1px 3px;font:800 9px/1 "M PLUS Rounded 1c",sans-serif;padding:3px 4px 3px 5px;border-radius:0 7px 0 8px;background:#00000073;color:#ffe27a}
 .card .pos.set{color:#c9d1ea}
-.card.def .st b:last-child{color:#ffe27a}
+.card.def .st b+b{color:#ffe27a}
 .card.spent{filter:saturate(.3) brightness(.7)}
 .card.pick{border-color:var(--gold);transform:translateY(-6px);box-shadow:0 6px 18px #ffc94d59}
 .tgt{outline:3px dashed var(--gold);outline-offset:3px;animation:pulse 1s infinite alternate}
 .lp.tgt{border-color:var(--gold);outline:none;cursor:pointer}
 @keyframes pulse{to{outline-offset:6px}}
 @media(prefers-reduced-motion:reduce){.tgt{animation:none}.card{transition:none}}
-@media(min-width:560px){.card{width:94px}.card.def{width:150px}.card.gv{width:66px}.card .nm{font-size:12px}.card .art{font-size:11px}.card .st{font-size:14px}.lp .num{font-size:48px}.zone{min-height:132px;gap:8px}}
+@media(min-width:560px){.card{width:94px}.card.def{width:150px;aspect-ratio:5/4}.card.def .nm{font-size:12px}.card.gv{width:66px}.card .nm{font-size:12px}.card .art{font-size:11px}.card .st{font-size:14px}.lp .num{font-size:48px}.zone{min-height:132px;gap:8px}}
 .empty{color:var(--mut);font-size:14px}
 .win{position:absolute;inset:0;border-radius:16px;background:#14161fe8;display:grid;place-items:center;text-align:center;padding:20px}
 .win h2{font:800 clamp(44px,9vw,80px)/1 "M PLUS Rounded 1c",sans-serif;color:var(--gold);margin:0}
