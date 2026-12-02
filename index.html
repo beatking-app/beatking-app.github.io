@@ -108,6 +108,10 @@ h1{margin:0}
 header p{margin:4px 0 0;color:var(--mut);font-weight:700}
 .hside{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-left:auto}
 .hside .btn{font-size:14px}
+.seg{display:flex;gap:6px;padding-bottom:6px}
+.seg button{flex:1;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--mut);font:inherit;font-size:16px;font-weight:800;letter-spacing:.06em;cursor:pointer}
+.seg button:hover{color:var(--ink)}
+.seg button[aria-pressed=true]{background:var(--gold);color:#222;border-color:var(--gold)}
 .game{display:grid;gap:14px;padding-block:8px 40px}
 .board{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px clamp(10px,2vw,20px);display:grid;gap:10px}
 .lp{display:flex;align-items:center;gap:14px;border-radius:12px;padding:8px 12px;border:2px solid transparent;cursor:default}
@@ -204,6 +208,7 @@ ol.log li.dm{color:var(--ink)}
   </div>
   <div class="hside"><span id="rkBadge"></span><button class="btn ghost" id="rkOpen" hidden>🏆 ランキング</button></div>
 </header>
+<div class="band"><div class="seg" id="lvseg" role="group" aria-label="難易度"><button data-lvl="3">★4</button><button data-lvl="4">★6</button><button data-lvl="5">★8</button></div></div>
 
 <main class="band game">
   <section class="board" id="board" aria-label="盤面"></section>
@@ -230,16 +235,20 @@ ol.log li.dm{color:var(--ink)}
 
 <script>
 // 殴り王のランキング(殴り算と同じ方式)
-// スコア: 流れてきた問題を、戻す・最初から・答えを見る・飛ばすをせずに続けてクリアした数(最高連続クリア)
+// スコア: ★8(RANK_LV)の問題を、戻す・最初から・答えを見る・とばすをせずに続けてクリアした数(最高連続クリア)。殴り算の「むずかしいだけ」と同じ
+//   ★4・★6を遊んでも★8の連続は途切れない(★8に戻ったとき同じ問題から再開すれば続く)
 // 保存先: window.claude.use('db' / 'user')。claude.ai版はArtifactの共有データ、公開版は hosted_head.html のFirebaseシムが同じ形で差し込む
 // アプリ側から呼ぶもの(どれも window.RK?.xxx() で):
-//   RK.onPuzzle(id)   新しい問題を出したとき(同じidをもう一度渡しても何もしない=再読み込みで再開)
+//   RK.setLevel(lv)     表示上の難易度('4'|'6'|'8')を切り替えたときと起動時
+//   RK.onPuzzle(id, lv) 問題を出したとき。lv は表示上の★(省略時は setLevel の値)。★8以外と固定問題(p〜)は記録の対象外
+//                       同じ★8の id をもう一度渡しても何もしない(=再読み込みや難易度の行き来で同じ問題を再開すれば連続は続く)
 //   RK.onClear()      相手LPを0にしたとき
 //   RK.onFail(why)    戻す・最初から・答えを見る・行き詰まり(why は表示用の短い文字列。省略可)
 //   RK.open()         ランキングを開く
 //   RK.badgeHTML()    「連続 3 / 自己ベスト 7」の小さな表示(HTML文字列)
 window.RK = (() => {
-  const LS = 'nk_rank_v1', NAME = 'nk_name';
+  const LS = 'nk_rank_v2', NAME = 'nk_name';
+  const RANK_LV = 8;   // ランキング対象の難易度
   const COL = window.__RK_COLLECTION || 'ranking';
   const TOP = 20, TTL = 10 * 60 * 1000;   // 上位TOP人だけ読む。読んだ一覧は端末にも保存し、TTLのあいだは再読み込みしても読み直さない
   const LOGIN = 'nk_login';                 // 公開版でログインしたことがあるか(無ければ記録更新でFirebaseを読み込まない)
@@ -259,27 +268,31 @@ window.RK = (() => {
   const listeners = new Set();
   const changed = () => { save(); listeners.forEach(f => { try { f(); } catch (e) {} }); if (rk.open) paint(); };
 
-  function onPuzzle(id) {
+  let active = false, level = 0;   // active: いま出ている問題が★8の生成問題か(それ以外では onClear/onFail を無視)
+  function setLevel(lv) { level = +lv || 0; }
+  function onPuzzle(id, lv) {
     id = String(id);
-    if (st.cur === id) return;
+    active = +(lv == null ? level : lv) === RANK_LV && !/^p/.test(id);
+    if (!active) { changed(); return; }
+    if (st.cur === id) { changed(); return; }
     if (st.cur && st.curState === 'play' && st.streak > 0) { st.streak = 0; toast('解かずに次へ進んだので、連続クリアが途切れました'); }
     st.cur = id; st.curState = 'play';
     changed();
   }
   function onClear() {
-    if (st.curState !== 'play') return;
+    if (!active || st.curState !== 'play') return;
     st.curState = 'done'; st.streak++;
     if (st.streak > st.best) { st.best = st.streak; st.bestAt = today(); changed(); push(); }
     else changed();
   }
   function onFail(why) {
-    if (st.curState !== 'play') return;
+    if (!active || st.curState !== 'play') return;
     st.curState = 'fail';
     if (st.streak > 0) toast(`${why ? why + 'ので、' : ''}連続クリアが途切れました(${st.streak}問)`);
     st.streak = 0;
     changed();
   }
-  const badgeHTML = () => `<span class="rk-badge">連続 <b>${st.streak}</b><small> / 自己ベスト ${st.best}</small></span>`;
+  const badgeHTML = () => `<span class="rk-badge">★${RANK_LV} 連続 <b>${st.streak}</b><small> / 自己ベスト ${st.best}</small></span>`;
 
   // ---- ランキング(サーバー) ----
   const rk = { open: false, state: 'init', db: null, user: null, uid: null, rows: [], at: 0, mine: null, blocked: false, needLogin: false, gname: '', writing: false, dirty: false, lastWrite: 0, retry: null };
@@ -413,6 +426,8 @@ ol.rk-list .v{font:800 20px "M PLUS Rounded 1c",sans-serif;font-variant-numeric:
     t.textContent = msg; t.hidden = false;
     clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 3200);
   }
+  // 称号(titles.js が window.TITLES.badgeHTML(best) を用意していれば行に出す。無ければ何も出さない)
+  const titleHTML = n => { try { const f = window.TITLES && window.TITLES.badgeHTML; return typeof f === 'function' ? (f(n) || '') : ''; } catch (e) { return ''; } };
   function listHTML() {
     if (rk.state === 'init') return '<div class="rk-st">読み込み中…</div>';
     if (rk.state === 'off') return HOSTED ? '<div class="rk-st warn">ランキングに接続できません。通信状況を確認して、ページを再読み込みしてください。</div>'
@@ -425,7 +440,7 @@ ol.rk-list .v{font:800 20px "M PLUS Rounded 1c",sans-serif;font-variant-numeric:
     return '<ol class="rk-list">' + rows.map((r, i) => {
       if (r.best !== prev) { rank = i + 1; prev = r.best; }
       const me = r.id === rk.uid;
-      return `<li class="${me ? 'me' : ''}"><span class="n">${rank}</span><span class="nm">${esc(r.name || 'プレイヤー')}${me ? '(あなた)' : ''}<small>${esc(r.bestAt || '')}</small></span><span class="v">${r.best}<small>連続</small></span></li>`;
+      return `<li class="${me ? 'me' : ''}"><span class="n">${rank}</span><span class="nm">${esc(r.name || 'プレイヤー')}${me ? '(あなた)' : ''}<small>${titleHTML(r.best)}${esc(r.bestAt || '')}</small></span><span class="v">${r.best}<small>連続</small></span></li>`;
     }).join('') + '</ol>';
   }
   function sheetHTML() {
@@ -437,9 +452,9 @@ ol.rk-list .v{font:800 20px "M PLUS Rounded 1c",sans-serif;font-variant-numeric:
         : '<div class="rk-st warn">このアカウントは閲覧のみの権限のため、記録をランキングに登録できません(参加するには、アプリのオーナーから招待してもらう必要があります)。</div>')
       : '';
     return `<h2>🏆 ランキング</h2>
-      <p class="rk-sub">最高連続クリア数。戻す・最初から・答えを見る・解かずに次へ、をすると連続が途切れます。</p>
+      <p class="rk-sub">★${RANK_LV}の最高連続クリア数。★${RANK_LV}で一手戻す・最初から・答えを見る・とばす、をすると連続が途切れます(★4・★6を遊んでも途切れません)。</p>
       <div id="rkList">${listHTML()}</div>
-      <div class="rk-me">あなた:現在の連続 <b>${st.streak}</b> 問 ・ 自己ベスト <b>${st.best}</b> 問${st.bestAt ? `<small style="color:var(--mut,#9aa1b9)">(${esc(st.bestAt)})</small>` : ''}</div>
+      <div class="rk-me">あなた(★${RANK_LV}):現在の連続 <b>${st.streak}</b> 問 ・ 自己ベスト <b>${st.best}</b> 問${st.bestAt ? `<small style="color:var(--mut,#9aa1b9)">(${esc(st.bestAt)})</small>` : ''}</div>
       <div class="rk-name"><label for="rkName">プレイヤー名</label><input id="rkName" maxlength="16" placeholder="ランキングに表示する名前" value="${esc(name)}"><button class="rk-btn" id="rkSave">登録</button></div>
       ${note}
       ${HOSTED && rk.uid ? `<div class="rk-st">ログイン中${rk.gname ? ':' + esc(rk.gname) + '(あなたにだけ表示)' : ''}<button class="rk-link" id="rkLogout">ログアウト</button></div>` : ''}
@@ -491,11 +506,170 @@ ol.rk-list .v{font:800 20px "M PLUS Rounded 1c",sans-serif;font-variant-numeric:
   // 起動時には何も読まない。サーバーに触るのは「ランキングを開いたとき」と「自己ベストを更新したとき」だけ
 
   return {
-    onPuzzle, onClear, onFail, open, close, badgeHTML,
+    setLevel, onPuzzle, onClear, onFail, open, close, badgeHTML,
     get streak() { return st.streak; }, get best() { return st.best; },
     subscribe(f) { listeners.add(f); return () => listeners.delete(f); },
     _st: st, _rk: rk,
   };
+})();
+
+// 殴り王の称号(殴り算と同じ方式)
+// ★8の連続クリア数(rank.js の RK.streak / RK.best)が段階に届くと称号を獲得。一度取った称号は消えない
+// 保存: localStorage の nk_titles({got:{id:日付}, cur:表示中の称号id, serial:番号})。Firebase は使わない
+// 画面: ヘッダー(.hside)に現在の称号ボタンを自分で追加 → 一覧モーダル。獲得時はポップアップ
+// build.py が rank.js の後ろ・メインscriptの前に差し込む。tpl.html 側の変更は不要
+window.TT = (() => {
+  const LS = 'nk_titles';
+  // [id, 必要な連続数, 称号, レア度クラス, レア度表示]
+  const TITLES = [
+    ['t03', 3, '新米デュエリスト', 'n', 'ノーマル'],
+    ['t05', 5, '見習いアタッカー', 'n', 'ノーマル'],
+    ['t10', 10, '伏せカード泣かせ', 'r', 'レア'],
+    ['t15', 15, 'ダメージ計算の鬼', 'r', 'レア'],
+    ['t20', 20, 'LPを削る者', 'sr', 'スーパーレア'],
+    ['t30', 30, 'フィールドの支配者', 'sr', 'スーパーレア'],
+    ['t50', 50, 'ワンショットキラー', 'ur', 'ウルトラレア'],
+    ['t100', 100, '殴り王マスター', 'ur', 'ウルトラレア'],
+    ['t200', 200, '歴戦の決闘者', 'se', 'シークレットレア'],
+    ['t300', 300, '語り継がれる伝説', 'ul', 'アルティメットレア'],
+    ['t500', 500, '決闘神', 'ho', 'ホログラフィックレア'],
+    ['t1000', 1000, '真の殴り王', 'ho sn', 'ホログラフィックレア・シリアルNo.'],
+  ].map(([id, n, name, cls, rar]) => ({ id, n, name, cls, rar }));
+  const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const today = () => { const d = new Date(); return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`; };
+  let st = { got: {}, cur: '', serial: 0 };
+  try { Object.assign(st, JSON.parse(localStorage.getItem(LS) || '{}')); } catch (e) {}
+  const save = () => { try { localStorage.setItem(LS, JSON.stringify(st)); } catch (e) {} };
+  const top = () => { let t = null; for (const x of TITLES) if (st.got[x.id]) t = x; return t; };
+  const cur = () => TITLES.find(x => x.id === st.cur && st.got[x.id]) || top();
+  const serial = () => { if (!st.serial) { st.serial = 1 + Math.floor(Math.random() * 1000); save(); } return String(st.serial).padStart(4, '0'); };
+
+  const CSS = `
+.tt-cur{display:inline-flex;align-items:center;gap:6px;font:700 13px/1 inherit;font-family:inherit;color:var(--ink,#eef0f7);background:var(--panel,#1d2130);border:1px solid var(--line,#33394f);border-radius:999px;padding:7px 12px;cursor:pointer}
+.tt-cur .tt-cur-n{color:var(--gold,#ffc94d)}
+.tt-cur.none .tt-cur-n{color:var(--mut,#9aa1b9)}
+.tt-modal{position:fixed;inset:0;z-index:50;background:rgba(5,7,12,.6);display:none;align-items:flex-end;justify-content:center}
+.tt-modal.show{display:flex}
+.tt-sheet{background:var(--panel,#1d2130);border:1px solid var(--line,#33394f);border-radius:16px 16px 0 0;width:min(552px,100%);max-height:86vh;overflow:auto;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px))}
+.tt-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.tt-head h2{margin:0;font-size:18px}
+.tt-x{background:none;border:0;color:var(--mut,#9aa1b9);font-size:22px;cursor:pointer;padding:4px 8px}
+.tt-note{color:var(--mut,#9aa1b9);font-size:13px;margin:6px 0 12px}
+.tt-list{display:flex;flex-direction:column;gap:8px}
+/* カード風のバナー。左にレア度の帯、右に称号 */
+.tt-b{position:relative;display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:10px;background:var(--panel2,#252a3d);border:2px solid var(--line,#33394f);overflow:hidden;cursor:pointer;text-align:left;width:100%;color:var(--ink,#eef0f7);font-family:inherit}
+.tt-b .tt-n{flex:none;width:52px;text-align:center;font-weight:800;font-size:12px;color:var(--mut,#9aa1b9);line-height:1.2}
+.tt-b .tt-n b{display:block;font-size:20px;color:var(--ink,#eef0f7)}
+.tt-b .tt-t{flex:1;display:flex;flex-direction:column;gap:2px}
+.tt-b .tt-name{font-weight:800;font-size:17px;line-height:1.3}
+.tt-b .tt-r{font-size:11px;font-weight:700;color:var(--mut,#9aa1b9);letter-spacing:.04em}
+.tt-b .tt-on{flex:none;font-size:11px;font-weight:800;color:#14161f;background:var(--gold,#ffc94d);border-radius:999px;padding:3px 8px}
+.tt-b.lock{cursor:default;border-style:dashed;background:transparent}
+.tt-b.lock .tt-name{color:#4a5068;letter-spacing:.2em}
+.tt-b.lock .tt-n b{color:#4a5068}
+/* レア度: ノーマル→レア(銀字)→スーパー(金枠)→ウルトラ(金字+金枠)→シークレット(虹の字)→アルティメット(浮き彫り)→ホロ(虹の地) */
+.tt-b.r .tt-name{color:#d9dde8;text-shadow:0 0 6px rgba(217,221,232,.35)}
+.tt-b.sr{border-color:#c9a23a}
+.tt-b.sr .tt-name{color:#fff}
+.tt-b.ur{border-color:var(--gold,#ffc94d);box-shadow:0 0 12px rgba(255,201,77,.25) inset}
+.tt-b.ur .tt-name{color:var(--gold,#ffc94d);text-shadow:0 0 8px rgba(255,201,77,.45)}
+.tt-b.se,.tt-b.ul,.tt-b.ho{border-color:#e7c8ff}
+.tt-b.se .tt-name,.tt-b.ho .tt-name{background:linear-gradient(90deg,#ff8a8a,#ffd27a,#8affc1,#8ad0ff,#d08aff,#ff8a8a);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:tt-sh 4s linear infinite}
+.tt-b.ul{background:linear-gradient(135deg,#3a3320,#2a2616 50%,#3a3320);border-color:#b8954a}
+.tt-b.ul .tt-name{color:#e8cf8e;text-shadow:-1px -1px 0 rgba(255,255,255,.35),1px 1px 0 rgba(0,0,0,.7)}
+.tt-b.ho::before{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 20%,rgba(255,120,120,.18),rgba(255,230,120,.18),rgba(120,255,190,.18),rgba(120,200,255,.18),rgba(210,120,255,.18),transparent 80%);background-size:250% 100%;animation:tt-sh 5s linear infinite;pointer-events:none}
+.tt-b .tt-sn{font:700 10px/1 'Space Grotesk',monospace;color:#e7c8ff;letter-spacing:.1em}
+@keyframes tt-sh{to{background-position:-200% 0}}
+/* 獲得ポップアップ */
+.tt-get{position:fixed;inset:0;z-index:70;display:none;align-items:center;justify-content:center;background:rgba(5,7,12,.7);padding:16px}
+.tt-get.show{display:flex}
+.tt-get .tt-box{width:min(420px,100%);text-align:center;animation:tt-pop .45s cubic-bezier(.2,1.4,.4,1)}
+.tt-get .tt-msg{font-weight:800;color:var(--gold,#ffc94d);font-size:15px;margin-bottom:10px;letter-spacing:.1em}
+.tt-get .tt-b{cursor:default;padding:16px 14px}
+.tt-get .tt-b .tt-name{font-size:22px}
+.tt-get .tt-acts{display:flex;gap:8px;justify-content:center;margin-top:14px}
+.tt-get .tt-acts button{font:800 14px/1 inherit;font-family:inherit;border-radius:10px;padding:11px 16px;cursor:pointer;border:1px solid var(--line,#33394f);background:var(--panel,#1d2130);color:var(--ink,#eef0f7)}
+.tt-get .tt-acts button.pri{background:var(--gold,#ffc94d);border-color:var(--gold,#ffc94d);color:#14161f}
+@keyframes tt-pop{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
+
+.tt-mini{display:inline-block;font-size:10px;font-weight:800;line-height:1;padding:3px 6px;border-radius:999px;border:1px solid var(--line,#33394f);color:var(--mut,#9aa1b9);vertical-align:middle;margin-left:6px;white-space:nowrap}
+.tt-mini.r{color:#d9dde8}.tt-mini.sr{border-color:#c9a23a;color:#fff}.tt-mini.ur{border-color:var(--gold,#ffc94d);color:var(--gold,#ffc94d)}
+.tt-mini.se,.tt-mini.ul,.tt-mini.ho{border-color:#e7c8ff;color:#e7c8ff}
+@media (prefers-reduced-motion:reduce){.tt-b .tt-name,.tt-b.ho::before,.tt-get .tt-box{animation:none}}`;
+
+  const banner = (t, { lock = false, on = false, tag = 'button' } = {}) => lock
+    ? `<div class="tt-b lock"><span class="tt-n">★8連続<b>${t.n}</b></span><span class="tt-t"><span class="tt-name">？？？？</span><span class="tt-r">★8を${t.n}問続けてクリアで解放</span></span></div>`
+    : `<${tag} class="tt-b ${t.cls}" data-tt="${t.id}"><span class="tt-n">★8連続<b>${t.n}</b></span><span class="tt-t"><span class="tt-name">${esc(t.name)}</span><span class="tt-r">${t.rar}${st.got[t.id] ? ' ・ ' + st.got[t.id] : ''}</span>${/sn/.test(t.cls) ? `<span class="tt-sn">No.${serial()} / 1000</span>` : ''}</span>${on ? '<span class="tt-on">表示中</span>' : ''}</${tag}>`;
+
+  let mounted = false;
+  function mount() {
+    if (mounted) return; mounted = true;
+    const s = document.createElement('style'); s.textContent = CSS; document.head.appendChild(s);
+    const side = document.querySelector('.hside');
+    if (side) {
+      const b = document.createElement('button'); b.className = 'tt-cur'; b.id = 'ttCur'; b.type = 'button';
+      side.insertBefore(b, side.firstChild); b.onclick = open;
+    }
+    const m = document.createElement('div'); m.className = 'tt-modal'; m.id = 'ttModal';
+    m.innerHTML = `<div class="tt-sheet" role="dialog" aria-label="称号"><div class="tt-head"><h2>🎖 称号</h2><button class="tt-x" aria-label="閉じる">×</button></div>
+      <p class="tt-note">★8の問題を、戻す・最初から・答えを見る・とばすをせずに続けてクリアすると手に入ります。手に入れた称号を押すと表示を切り替えられます。</p><div class="tt-list" id="ttList"></div></div>`;
+    m.onclick = e => {
+      if (e.target === m || e.target.closest('.tt-x')) return close();
+      const b = e.target.closest('[data-tt]'); if (!b || !st.got[b.dataset.tt]) return;
+      st.cur = b.dataset.tt; save(); paint();
+    };
+    document.body.appendChild(m);
+    const g = document.createElement('div'); g.className = 'tt-get'; g.id = 'ttGet'; document.body.appendChild(g);
+    g.onclick = e => {
+      const a = e.target.closest('[data-act]'); if (!a && e.target !== g) return;
+      if (a && a.dataset.act === 'set') { st.cur = a.dataset.id; save(); paint(); }
+      g.classList.remove('show'); setTimeout(nextPop, 200);
+    };
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') { close(); g.classList.remove('show'); } });
+  }
+  function paint() {
+    const b = document.getElementById('ttCur'), c = cur();
+    if (b) { b.classList.toggle('none', !c); b.innerHTML = `🎖 <span class="tt-cur-n">${c ? esc(c.name) : '称号なし'}</span>`; }
+    const l = document.getElementById('ttList');
+    if (l) l.innerHTML = TITLES.map(t => banner(t, { lock: !st.got[t.id], on: c && c.id === t.id })).join('');
+  }
+  function open() { mount(); paint(); document.getElementById('ttModal').classList.add('show'); }
+  function close() { const m = document.getElementById('ttModal'); if (m) m.classList.remove('show'); }
+
+  // 獲得ポップアップ(同時に複数取ったら順に出す)
+  const queue = [];
+  function nextPop() {
+    const g = document.getElementById('ttGet'); if (!g || g.classList.contains('show')) return;
+    const t = queue.shift(); if (!t) return;
+    g.innerHTML = `<div class="tt-box"><div class="tt-msg">称号を手に入れた!</div>${banner(t, { tag: 'div' })}
+      <div class="tt-acts"><button data-act="ok">とじる</button><button class="pri" data-act="set" data-id="${t.id}">この称号を表示する</button></div></div>`;
+    g.classList.add('show');
+  }
+  function check(silent) {
+    const R = window.RK; if (!R) return;
+    const v = Math.max(R.best || 0, R.streak || 0);
+    let added = false;
+    for (const t of TITLES) if (v >= t.n && !st.got[t.id]) {
+      st.got[t.id] = today(); added = true;
+      if (!silent) queue.push(t);
+    }
+    if (added) { if (!st.cur) st.cur = top().id; save(); }
+    paint(); nextPop();
+  }
+  function init() {
+    mount();
+    // 初回(この機能が入る前の記録)は、ポップアップを出さずに取得済みにする
+    const first = !localStorage.getItem(LS);
+    check(first);
+    if (window.RK && window.RK.subscribe) window.RK.subscribe(() => check(false));
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+  // ランキングの行に出す小さな称号(その人の自己ベストで決まる一番上の称号)。rank.js から window.TT?.badgeHTML(best) で呼ぶ
+  function badgeHTML(best) {
+    let t = null; for (const x of TITLES) if ((+best || 0) >= x.n) t = x;
+    return t ? `<span class="tt-mini ${t.cls}">${esc(t.name)}</span>` : '';
+  }
+  return { TITLES, open, close, badgeHTML, get current() { return cur(); }, _st: st };
 })();
 
 </script>
@@ -869,22 +1043,34 @@ const $=id=>document.getElementById(id);
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // 出題の流れ: 用意した問題(初回のみ)→ 自動生成(★4,★4,★5…)を順に出す。選択・問題名はなし。
 // 生成は Web Worker で裏で進め、常に2問先まで用意する。Worker が使えない環境では、待ち時間にだけ生成する。
-let G={queue:[],cur:null,genN:0,hist:[],s:null,sel:null,show:false,job:null,waiting:false};
+// 難易度は殴り算と同じく選べる。表示は★4/★6/★8、中身は生成器の★3/★4/★5。難易度ごとに出題キューを持つ
+let G={lvl:4,queues:{3:[],4:[],5:[]},cur:null,hist:[],s:null,sel:null,show:false,job:null,waiting:false};
+const LVL={3:'★4',4:'★6',5:'★8'};
 const RKx=()=>window.RK;
 const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-const FLOW='nk_flow_v1',SEEN='nk_seen_fixed';
+const FLOW='nk_flow_v2',SEEN='nk_seen_fixed';
 const FIXED=P.map((q,i)=>({...q,id:'p'+(i+1)}));
-const genLvl=n=>n%3===2?5:4;
-function snap(){return{v:7,queue:G.queue,cur:G.cur,genN:G.genN,hist:G.hist,s:G.s,show:G.show}}
+const Q=()=>G.queues[G.lvl];
+const fixedFor=l=>{const seen=store.get(SEEN,[]);return FIXED.filter(q=>q.lv===l&&!seen.includes(q.id))};
+function snap(){return{v:8,lvl:G.lvl,queues:G.queues,cur:G.cur,hist:G.hist,s:G.s,show:G.show}}
 function persist(){store.set(FLOW,snap())}
-function loadPuzzle(p){
-  G.cur=p;G.s=init(p);G.hist=[];G.sel=null;G.show=false;G.waiting=false;
+function loadPuzzle(p0){
+  const{_s,_hist,_show,...p}=p0; // 難易度を切り替えて戻ったときは、解きかけの盤面から再開
+  G.cur=p;G.s=_s||init(p);G.hist=_hist||[];G.sel=null;G.show=!!_show;G.waiting=false;
   if(!p.gen){const seen=store.get(SEEN,[]);if(!seen.includes(p.id))store.set(SEEN,[...seen,p.id])}
   RKx()?.onPuzzle(p.id);render();ensureGen();
 }
 function nextPuzzle(){
-  if(G.queue.length)return loadPuzzle(G.queue.shift());
+  if(Q().length)return loadPuzzle(Q().shift());
   G.cur=null;G.s=null;G.sel=null;G.waiting=true;render();ensureGen();
+}
+function setLevel(l){
+  if(l===G.lvl&&G.s)return;
+  // 解きかけの問題はその難易度の先頭に戻しておく(戻ってきたら続きから出る)
+  if(G.cur&&G.s&&G.s.lp>0){const k=G.queues[G.cur.lv]?G.cur.lv:G.lvl;G.queues[k].unshift({...G.cur,_s:G.s,_hist:G.hist,_show:G.show})}
+  G.lvl=l;RKx()?.setLevel?.(LVL[l].slice(1));
+  if(G.job&&G.job.lvl!==l)stopGen();
+  nextPuzzle();
 }
 function worstOpp(s){let w=null,wd=Infinity;for(const o of legal(s)){let d;try{d=solve(apply(s,o),new Map(),40000).d}catch(e){d=0}if(d<wd){wd=d;w=o}}return w}
 function act(a){
@@ -940,10 +1126,11 @@ function cardHTML(m,id,side){
 function render(){
   const s=G.s,pz=G.cur;
   persist();
+  document.querySelectorAll('#lvseg button').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.lvl===G.lvl)));
   const rb=$('rkBadge'),ro=$('rkOpen');if(rb)rb.innerHTML=RKx()?RKx().badgeHTML():'';if(ro)ro.hidden=!RKx();
   ['undo','reset','ans','skip'].forEach(i=>$(i).disabled=!s);
   if(!s){
-    $('board').innerHTML=`<div class="wait">次の問題を作っています…<small id="gprog">${G.job?`候補を ${G.job.n} 件調べました`:''}</small></div>`;
+    $('board').innerHTML=`<div class="wait">${LVL[G.lvl]}の問題を作っています…${G.lvl===5?'<small>★8は1分ほどかかることがあります</small>':''}<small id="gprog">${G.job?`候補を ${G.job.n} 件調べました`:''}</small></div>`;
     ['status','log','prompt'].forEach(i=>$(i).textContent='');$('sol').hidden=true;return;
   }
   const k=G.sel&&curKey(G.sel);
@@ -980,8 +1167,8 @@ function render(){
 function findCard(id){const s=G.s,i=+id.slice(1);return id[0]==='h'?s.hand[i]:id[0]==='m'?s.mine[i]:id[0]==='g'?s.grave[i]:id[0]==='x'?s.extra[i]:id[0]==='s'?s.sg[i]:s.opp[i]}
 
 function onGenerated(e,seed,lvl){
-  G.job=null;G.genN++;G.queue.push(mkPuzzle(e,seed,lvl));
-  if(G.waiting)nextPuzzle();else{persist();ensureGen()}
+  G.job=null;G.queues[lvl].push(mkPuzzle(e,seed,lvl));
+  if(G.waiting&&lvl===G.lvl)nextPuzzle();else{persist();ensureGen()}
 }
 function genProgress(n){if(G.job)G.job.n=n;const g=$('gprog');if(g)g.textContent=`候補を ${n} 件調べました`}
 let WK=null,wkBroken=false;
@@ -990,14 +1177,15 @@ function worker(){
   try{
     const src=document.getElementById('wk').textContent;
     WK=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));
-    WK.onmessage=e=>{const d=e.data;if(d.prog!=null)return genProgress(d.prog);if(d.done&&G.job&&G.job.seed===d.job)onGenerated(d.done,d.seed,d.lvl)};
+    WK.onmessage=e=>{const d=e.data;if(d.prog!=null)return genProgress(d.prog);if(d.done&&G.job&&G.job.seed===d.job&&G.job.lvl===d.lvl)onGenerated(d.done,d.seed,d.lvl)};
     WK.onerror=()=>{wkBroken=true;WK=null;G.job=null;ensureGen()};
   }catch(err){wkBroken=true;WK=null}
   return WK;
 }
+function stopGen(){G.job=null;if(WK){WK.terminate();WK=null}}
 function ensureGen(){
-  if(G.job||G.queue.filter(q=>q.gen).length>=2)return;
-  const lvl=genLvl(G.genN),job={n:0,lvl,seed:Math.floor(Math.random()*1e9)};
+  if(G.job||Q().filter(q=>q.gen).length>=2)return;
+  const lvl=G.lvl,job={n:0,lvl,seed:Math.floor(Math.random()*1e9)};
   const w=worker();
   if(w){G.job=job;w.postMessage({lvl,seed:job.seed});return}
   if(!G.waiting)return; // Worker なし: 画面が固まらないよう、待っている間だけ生成する
@@ -1057,7 +1245,8 @@ function renderPrompt(){
 }
 
 document.addEventListener('click',e=>{
-  const t=e.target.closest('[data-none],[data-opt],#toMain2,[data-mode],[data-id],#toBattle,#undo,#reset,#ans,#skip,#next,#go,#cancel,#rkOpen');if(!t)return;
+  const t=e.target.closest('[data-lvl],[data-none],[data-opt],#toMain2,[data-mode],[data-id],#toBattle,#undo,#reset,#ans,#skip,#next,#go,#cancel,#rkOpen');if(!t)return;
+  if(t.dataset.lvl)return setLevel(+t.dataset.lvl);
   if(t.dataset.mode)return void choose('mode',t.dataset.mode);
   if(t.dataset.opt)return void choose('opt',t.dataset.opt);
   if(t.dataset.none)return void choose(t.dataset.none,'none');
@@ -1077,12 +1266,13 @@ document.addEventListener('click',e=>{
 RKx()?.subscribe?.(()=>{const rb=$('rkBadge');if(rb)rb.innerHTML=RKx().badgeHTML()});
 window.claude?.hot?.snapshot?.(snap);
 const boot=d=>{
-  const ok=x=>x&&x.v===7&&Array.isArray(x.queue);
+  const ok=x=>x&&x.v===8&&x.queues;
   const sv=ok(d)?d:store.get(FLOW,null);
-  if(ok(sv)){G={...G,queue:sv.queue,cur:sv.cur,genN:sv.genN||0,hist:sv.hist||[],s:sv.s,show:!!sv.show};
+  if(ok(sv)){G={...G,lvl:sv.lvl||4,queues:{3:[],4:[],5:[],...sv.queues},cur:sv.cur,hist:sv.hist||[],s:sv.s,show:!!sv.show};
+    RKx()?.setLevel?.(LVL[G.lvl].slice(1));
     if(G.cur&&G.s){RKx()?.onPuzzle(G.cur.id);render();ensureGen();return}
     return nextPuzzle()}
-  const seen=store.get(SEEN,[]);G.queue=FIXED.filter(q=>!seen.includes(q.id));nextPuzzle();
+  [3,4,5].forEach(l=>G.queues[l]=fixedFor(l));RKx()?.setLevel?.(LVL[G.lvl].slice(1));nextPuzzle();
 };
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
 }
