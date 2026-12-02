@@ -112,11 +112,36 @@ header p{margin:4px 0 0;color:var(--mut);font-weight:700}
 .seg button{flex:1;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--mut);font:inherit;font-size:16px;font-weight:800;letter-spacing:.06em;cursor:pointer}
 .seg button:hover{color:var(--ink)}
 .seg button[aria-pressed=true]{background:var(--gold);color:#222;border-color:var(--gold)}
-.lvrow{display:flex;gap:6px}.lvrow .seg{flex:1}
-.hapb{flex:none;width:48px;min-height:44px;margin-bottom:6px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--gold);display:grid;place-items:center;cursor:pointer;position:relative}
-.hapb[hidden]{display:none}
-.hapb[aria-pressed=false]{color:var(--mut)}
-.hapb[aria-pressed=false]::after{content:"";position:absolute;width:30px;height:2px;border-radius:1px;background:currentColor;transform:rotate(-45deg)}
+/* 上部は殴り算と同じ形: 小さいロゴ+右に記録、その下に難易度の選択ボタンとアイコンのタイル */
+header.top{padding-block:12px 8px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:nowrap}
+header.top .logo{gap:8px}
+header.top .logo-emblem{width:42px}
+header.top .logo-text{gap:2px}
+header.top .logo-ja{font-size:25px}
+header.top .logo-en{font-size:11.5px}
+header.top .logo-tag{font-size:6.5px;letter-spacing:.3em}
+.score{font-size:12px;color:var(--mut);text-align:right;line-height:1.45;font-weight:700}
+.score b{color:var(--ink);font-size:14px}
+.score .rk-badge small{display:block;font-size:12px}
+.bar{display:flex;gap:6px;margin:0 0 10px;align-items:stretch;flex-wrap:nowrap;position:relative}
+.bar .selbtn{order:-1;flex:1;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:2px;padding:5px 10px;border-radius:12px;border:1.5px solid var(--gold);background:#ffc94d14;color:var(--ink);font:inherit;font-weight:800;text-align:left;line-height:1.25;cursor:pointer}
+.bar .selbtn .m{display:block;font-size:12px;color:var(--mut);white-space:nowrap}
+.bar .selbtn .lv{display:block;font-size:16px;color:var(--gold);white-space:nowrap}
+.bar .selbtn .arw{font-size:10px;color:var(--mut);flex:none}
+.bar .ic,.bar .tt-cur{flex:none;width:46px;min-height:44px;padding:5px 0 4px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;font-weight:700;font-size:17px;line-height:1.1;position:relative;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0}
+.bar .ic[hidden]{display:none}
+.bar .ic small,.bar .tt-cur .tt-cur-n{display:block;max-width:44px;font-size:8.5px;letter-spacing:-.02em;color:var(--mut);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700}
+.bar .tt-cur:not(.none) .tt-cur-n{color:var(--gold)}
+.bar .hapb[aria-pressed=false]{opacity:.45}
+.bar .hapb[aria-pressed=false]::after{content:"";position:absolute;left:9px;right:9px;top:50%;height:2px;border-radius:1px;background:var(--ink);transform:rotate(-40deg)}
+.lvmenu{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:40;background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:10px;box-shadow:0 14px 30px #000b}
+.lvmenu[hidden]{display:none}
+.lvmenu .lbl{font-size:12px;color:var(--mut);font-weight:800;margin:0 4px 6px}
+.lvmenu #lvseg{display:grid;gap:6px}
+.lvmenu #lvseg button{display:flex;align-items:center;gap:12px;text-align:left;min-height:48px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;cursor:pointer}
+.lvmenu #lvseg button b{font-size:17px;min-width:2.3em;color:var(--gold)}
+.lvmenu #lvseg button span{font-size:13px;color:var(--mut);line-height:1.35;font-weight:700}
+.lvmenu #lvseg button[aria-pressed=true]{border-color:var(--gold);background:#ffc94d1f}
 .game{display:grid;gap:14px;padding-block:8px 40px}
 .board{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px clamp(10px,2vw,20px);display:grid;gap:10px}
 .lp{display:flex;align-items:center;gap:14px;border-radius:12px;padding:8px 12px;border:2px solid transparent;cursor:default}
@@ -250,21 +275,31 @@ ol.log li.dm{color:var(--ink)}
 .rules ul{margin:0;padding-left:1.2em;columns:2 300px;column-gap:40px}
 </style>
 
-<header class="band">
-  <div class="hgroup">
-    <h1 class="logo" aria-label="殴り王 BEATKING LETHAL QUIZ">
+<header class="band top">
+  <h1 class="logo" aria-label="殴り王 BEATKING LETHAL QUIZ">
       <svg class="logo-emblem" viewBox="0 -20 220 240" aria-hidden="true"><path d="M110 14L188 40V108C188 158 152 188 110 206C68 188 32 158 32 108V40Z" fill="none" stroke="#FFFFFF" stroke-width="8" stroke-linejoin="round"/><path d="M78 22L74 -8L94 6L110 -14L126 6L146 -8L142 22Z" fill="#FFC94D" stroke="#14161f" stroke-width="4" stroke-linejoin="round" paint-order="stroke"/><circle cx="110" cy="70" r="15" fill="#FFFFFF"/><circle cx="110" cy="152" r="15" fill="#FFFFFF"/><g transform="rotate(-45 110 110)" stroke="#14161f" stroke-width="4" paint-order="stroke"><path d="M62 101H210L236 110L210 119H62Z" fill="#FF6B2C"/><rect x="48" y="80" width="13" height="60" rx="3" fill="#FFFFFF"/><rect x="18" y="104" width="31" height="12" rx="3" fill="#FFFFFF"/><circle cx="12" cy="110" r="9" fill="#FFFFFF"/></g></svg>
       <span class="logo-text" aria-hidden="true">
         <span class="logo-ja"><span class="l">殴り<span class="ou">王</span></span><span class="r">殴り<span class="ou">王</span></span><i class="cut"></i></span>
         <span class="logo-en"><b>BEAT</b>KING</span>
         <span class="logo-tag">LETHAL QUIZ</span>
       </span>
-    </h1>
-    <p>このターンで相手のライフを0にせよ。</p>
-  </div>
-  <div class="hside"><span id="rkBadge"></span><button class="btn ghost" id="rkOpen" hidden>🏆 ランキング</button></div>
+  </h1>
+  <div class="score" id="rkBadge"></div>
 </header>
-<div class="band lvrow"><div class="seg" id="lvseg" role="group" aria-label="難易度"><button data-lvl="3">★4</button><button data-lvl="4">★6</button><button data-lvl="5">★8</button></div><button class="hapb" id="hapBtn" hidden aria-pressed="true" aria-label="振動" title="振動オン"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="8" y="4" width="8" height="16" rx="2"/><path d="M4.5 9v6M19.5 9v6M1.5 11v2M22.5 11v2"/></svg></button></div>
+<div class="band"><div class="bar hside" role="toolbar" aria-label="メニュー">
+  <button class="selbtn" id="lvBtn" aria-haspopup="true" aria-expanded="false"><span style="min-width:0"><span class="m">難易度</span><span class="lv" id="lvCur">★6</span></span><span class="arw">▼</span></button>
+  <button class="ic" id="rkOpen" hidden>🏆<small>ランキング</small></button>
+  <button class="ic" id="tutBtn">❓<small>遊び方</small></button>
+  <button class="ic hapb" id="hapBtn" hidden aria-pressed="true" title="振動オン">📳<small>振動</small></button>
+  <div class="lvmenu" id="lvMenu" hidden>
+    <div class="lbl">難易度</div>
+    <div id="lvseg" role="group" aria-label="難易度">
+      <button data-lvl="3"><b>★4</b><span>まずはここから</span></button>
+      <button data-lvl="4"><b>★6</b><span>ひとひねり必要</span></button>
+      <button data-lvl="5"><b>★8</b><span>いちばん難しい。連続クリアがランキング・称号の対象</span></button>
+    </div>
+  </div>
+</div></div>
 
 <main class="band game">
   <section class="board" id="board" aria-label="盤面"></section>
@@ -279,7 +314,6 @@ ol.log li.dm{color:var(--ink)}
 
 <section class="band rules"><details>
   <summary>この試作のルール(簡略版)</summary>
-  <p><button class="btn ghost" id="tutAgain">遊び方(はじめての1問)をもう一度</button></p>
   <ul>
     <li>カードの効果は問題に関わる部分だけを要約。自分のターン、メインフェイズ1から。自分のLPも0にしてはいけない。相手は何もしてこない(伏せカード・手札誘発なし)。</li>
     <li>通常召喚はターンに1回。リリースが必要なモンスターは自分の場から1体リリース。</li>
@@ -1372,13 +1406,21 @@ function tutFrame(){
     if(r.top<70||r.bottom>lim)scrollBy({top:r.top<70?r.top-90:r.bottom-lim,behavior:RM.matches?'auto':'smooth'})}
 }
 
-$('tutAgain')?.addEventListener('click',e=>{e.target.closest('details')?.removeAttribute('open');startTut();scrollTo({top:0,behavior:RM.matches?'auto':'smooth'})});
+$('tutBtn')?.addEventListener('click',()=>{lvMenu(false);startTut();scrollTo({top:0,behavior:RM.matches?'auto':'smooth'})});
+// 難易度の選択ボタン(▼)で、★4/★6/★8 の一覧を開く。選ぶか外を押すと閉じる
+function lvMenu(open){const m=$('lvMenu'),b=$('lvBtn');if(!m)return;m.hidden=!open;b?.setAttribute('aria-expanded',String(open))}
+$('lvBtn')?.addEventListener('click',()=>lvMenu($('lvMenu').hidden));
+$('lvMenu')?.addEventListener('click',e=>{if(e.target.closest('[data-lvl]'))lvMenu(false)});
+document.addEventListener('click',e=>{if(!$('lvMenu')?.hidden&&!e.target.closest('#lvMenu,#lvBtn'))lvMenu(false)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')lvMenu(false)});
+const rkB=()=>(RKx()?.badgeHTML()||'').replace('<small> / ','<small>');
 
 function render(){
   const s=G.s,pz=G.cur;
   persist();
   document.querySelectorAll('#lvseg button').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.lvl===G.lvl)));
-  const rb=$('rkBadge'),ro=$('rkOpen');if(rb)rb.innerHTML=RKx()?RKx().badgeHTML():'';if(ro)ro.hidden=!RKx();
+  const lc=$('lvCur');if(lc)lc.textContent=LVL[G.lvl];
+  const rb=$('rkBadge'),ro=$('rkOpen');if(rb)rb.innerHTML=rkB();if(ro)ro.hidden=!RKx();
   ['reset','ans','skip'].forEach(i=>$(i).disabled=!s);
   if(!s){
     $('board').innerHTML=`<div class="wait">${LVL[G.lvl]}の問題を作っています…${G.lvl===5?'<small>★8は1分ほどかかることがあります</small>':''}<small id="gprog">${G.job?`候補を ${G.job.n} 件調べました`:''}</small></div>`;
@@ -1529,7 +1571,7 @@ document.addEventListener('click',e=>{
   if(id==='go')return act(G.sel.acts[0]);
   if(id==='cancel'){G.sel=null;return render()}
 });window.__dbg={get G(){return G},GEN,solve,init,act,load(p){loadPuzzle({...p,id:p.id||'dbg'})}};
-RKx()?.subscribe?.(()=>{const rb=$('rkBadge');if(rb)rb.innerHTML=RKx().badgeHTML()});
+RKx()?.subscribe?.(()=>{const rb=$('rkBadge');if(rb)rb.innerHTML=rkB()});
 window.claude?.hot?.snapshot?.(snap);
 const boot=d=>{
   const ok=x=>x&&x.v===8&&x.queues;
