@@ -254,22 +254,37 @@ header.top .logo-tag{font-size:6.5px;letter-spacing:.3em}
 .card .nm .w{display:inline-block;white-space:nowrap}
 .card .nm.brk .w{display:inline;white-space:normal}
 .card .art{flex:1;border-radius:6px;background:#00000038;display:grid;place-items:center;font:700 clamp(10px,1.5vw,12px)/1.25 "M PLUS Rounded 1c",sans-serif;color:#fff;text-align:center;padding:2px}
+/* 絵の枠は空のことが多い(カードの上は最小限)。カードの窓に見えるよう薄く縁取るだけ。守備表示では枠を出さず名前を広く */
+.card .art:empty{background:#00000021;box-shadow:inset 0 0 0 1px #ffffff1c}
+.card.def .art:empty{display:none}
+.card.def .st{margin-top:auto}
 .card .st{font:800 clamp(12px,1.9vw,16px)/1 "M PLUS Rounded 1c",sans-serif;display:flex;justify-content:space-between;gap:2px 4px;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
 .card .st small{font-size:.75em;color:#ffe9a8}
 .card .up{color:#ffe27a}
-.card.def{aspect-ratio:8/7;width:clamp(104px,30vw,150px);overflow:hidden;padding:4px 5px;gap:2px}
-.card.def .nm{word-break:normal;font-size:clamp(10px,1.5vw,13px)}
-.card.def .art{line-height:1.15}
-.card .pos{float:right;margin:-4px -5px 1px 3px;font:800 9px/1 "M PLUS Rounded 1c",sans-serif;padding:3px 4px 3px 5px;border-radius:0 7px 0 8px;background:#00000073;color:#ffe27a}
-.card .pos.set{color:#c9d1ea}
-.card.def .st b+b{color:#ffe27a}
+/* 守備表示: 攻撃表示のカードをそのまま横に倒した形と大きさ(幅=攻撃表示の高さ、高さ=攻撃表示の幅。TJ指摘 2026-12-02「やはり守備表示に見えない」)。
+   倒したカードの上端にあたる左端に帯、守備力を盾つきで大きく、攻撃力は小さく */
+.card.def{width:calc(clamp(64px,17vw,108px)*1.4);aspect-ratio:7/5;overflow:hidden;padding:3px 4px 3px 15px;gap:1px}
+/* 「守備」「裏側」の札は、倒したカードの上端にあたる左端の縦帯にする(名前の行を狭めない) */
+.card.def .pos{position:absolute;left:0;top:0;bottom:0;width:11px;margin:0;padding:0;float:none;border-radius:0;writing-mode:vertical-rl;display:flex;align-items:center;justify-content:center;letter-spacing:.15em;font-size:8.5px;box-shadow:none}
+.card.mon.def{background:linear-gradient(70deg,#d08a35,#7f4c16)}
+.card.mon.nrm.def{background:linear-gradient(70deg,#d9b650,#7a5f18)}
+.card.mon.ex.def{background:linear-gradient(70deg,#8d5bb5,#4f2d6e)}
+.card.mon.set.def{background:repeating-linear-gradient(45deg,#474f80 0 6px,#3a416c 6px 12px)}
+.card.def .nm{font-size:clamp(10px,1.5vw,12px);line-height:1.15}
+.card.def .art{flex:1 1 0;min-height:0;overflow:hidden;line-height:1.15;font-size:9px;padding:1px 3px;place-items:center start;text-align:left}
+.card.def .st{justify-content:flex-start;align-items:baseline;flex-wrap:nowrap;gap:3px;white-space:nowrap;overflow:hidden;font-size:clamp(11px,2.8vw,14px)}
+.card.def .st .dv{color:#cfe6ff;font-size:1.12em;display:inline-flex;align-items:center;gap:2px}
+.card.def .st .dv::before{content:'';flex:none;width:.78em;height:.9em;background:currentColor;-webkit-mask:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 23'><path d='M10 0 20 3.5V11c0 6-4.3 10-10 12C4.3 21 0 17 0 11V3.5z'/></svg>") center/contain no-repeat;mask:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 23'><path d='M10 0 20 3.5V11c0 6-4.3 10-10 12C4.3 21 0 17 0 11V3.5z'/></svg>") center/contain no-repeat}
+.card.def .st .av{font-size:.64em;opacity:.8;min-width:0;overflow:hidden}
+.card .pos{float:right;margin:-3px -5px 1px 3px;font:800 9px/1 "M PLUS Rounded 1c",sans-serif;padding:3px 5px;border-radius:0 7px 0 8px;background:#2a7bff;color:#fff;box-shadow:0 1px 3px #0006}
+.card .pos.set{background:#1c2140;color:#c9d1ea}
 .card.spent{filter:saturate(.3) brightness(.7)}
 .card.pick{border-color:var(--gold);transform:translateY(-6px);box-shadow:0 6px 18px #ffc94d59}
 .tgt{outline:3px dashed var(--gold);outline-offset:3px;animation:pulse 1s infinite alternate}
 .lp.tgt{border-color:var(--gold);outline:none;cursor:pointer;box-shadow:0 0 0 2px var(--gold),0 0 26px #ffc94d88}
 @keyframes pulse{to{outline-offset:6px}}
 @media(prefers-reduced-motion:reduce){.tgt{animation:none}.card{transition:none}}
-@media(min-width:560px){.card{width:94px}.card.def{width:150px;aspect-ratio:5/4}.card.def .nm{font-size:12px}.card.gv{width:66px}.card .nm{font-size:12px}.card .art{font-size:11px}.card .st{font-size:14px}.zone{min-height:132px;gap:8px}}
+@media(min-width:560px){.card{width:94px}.card.def{width:131.6px}.card.def .nm{font-size:12px}.card.gv{width:66px}.card .nm{font-size:12px}.card .art{font-size:11px}.card .st{font-size:14px}.zone{min-height:132px;gap:8px}}
 .empty{color:var(--mut);font-size:14px}
 .win{position:absolute;inset:0;border-radius:16px;background:#14161fe8;display:grid;place-items:center;text-align:center;padding:20px}
 .win h2{font:800 clamp(44px,9vw,80px)/1 "M PLUS Rounded 1c",sans-serif;color:var(--gold);margin:0}
@@ -289,6 +304,7 @@ header.top .logo-tag{font-size:6.5px;letter-spacing:.3em}
 .sheet.show{display:block}
 .sheet .in{pointer-events:auto;max-width:520px;margin:0 auto;background:var(--panel2);border:1px solid var(--gold);border-bottom:0;border-radius:16px 16px 0 0;padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));box-shadow:0 -10px 28px #000a;max-height:50vh;overflow:auto;animation:sheetin .18s ease-out}
 .sheet .hd{font-weight:800;font-size:17px;line-height:1.3}
+.sheet .meta{color:var(--gold);font-size:13px;font-weight:800;line-height:1.5;margin-top:2px}
 .sheet .tx{color:var(--mut);font-size:14px;line-height:1.55;margin-top:2px}
 .sheet .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
 .sheet .ask{color:var(--sel);font-weight:800;font-size:15px;flex-basis:100%}
@@ -1456,7 +1472,7 @@ function spellSum(c){const e=c.eff;return esc(e==='pump'?`攻撃力+${c.n}`:e===
 const TRSUM={mirror:'攻撃宣言時:攻撃表示を全破壊',armor:'攻撃宣言時:攻撃モンスター破壊',cyl:'攻撃宣言時:無効+攻撃力分ダメージ',dimp:'攻撃宣言時:攻撃モンスター除外',negatk:'攻撃宣言時:無効+バトル終了',hole:'召喚・反転:攻1000以上を破壊',pit:'召喚時:攻1500以上を除外',torrent:'召喚時:全モンスター破壊',decree:'LP半分:魔法・召喚を無効'};
 // カード名は「・」と「の」の後でだけ折り返す(ブラック・/マジシャン)。はみ出す時は fitNames が字を小さくする
 const nmHTML=n=>esc(n).split(/(?<=[・＝の])/).map(w=>`<span class="w">${w}</span>`).join('');
-function fitNames(){document.querySelectorAll('#board .card .nm').forEach(n=>{const ws=[...n.querySelectorAll('.w')];if(!ws.length)return;n.style.fontSize='';n.classList.remove('brk');let f=parseFloat(getComputedStyle(n).fontSize);const ok=()=>ws.every(w=>w.offsetWidth<=n.clientWidth+.5);while(!ok()&&f>9){f-=.5;n.style.fontSize=f+'px'}if(!ok())n.classList.add('brk')})}
+function fitNames(){document.querySelectorAll('#board .card .nm').forEach(n=>{const ws=[...n.querySelectorAll('.w')];if(!ws.length)return;n.style.fontSize='';n.classList.remove('brk');let f=parseFloat(getComputedStyle(n).fontSize);const ok=()=>ws.every(w=>w.offsetWidth<=n.clientWidth+.5),mn=n.closest('.def')?8:9;while(!ok()&&f>mn){f-=.5;n.style.fontSize=f+'px'}if(!ok())n.classList.add('brk')})}
 function cardHTML(m,id,side){
   const isM=!m.kind||m.kind==='monster';
   const cls=['card',isM?'mon':'spl'];
@@ -1470,16 +1486,18 @@ function cardHTML(m,id,side){
   if(G.sel){const k=curKey(G.sel);if(k&&G.sel.acts.some(a=>a[k]===id))cls.push('tgt')}
   let art='',st='',pos='';
   if(isM){
-    art=[m.type?m.type+'族':'',...(m.traits||[]).map(t=>TR[t])].filter(Boolean).join('<br>');
-    if(m.tribute)art+='<br>リリース'+m.tribute+(m.tribute===2?'(この試作では召喚不可。融合素材用)':'');
-    if(m.eq&&m.eq.length)art+='<br><span class="eqs">'+m.eq.map(q=>({mega:'巨大化',unite:'団結の力',mage:'魔導師の力',axe:'デーモンの斧'})[q]).join('・')+'</span>';
+    // カードの上は名前と数字だけ(TJ 2026-12-02「普段のカード上の表示は最小限で良い」)。種族・効果はタップした時の説明(cardMeta)に出す。
+    // 絵の枠には、遊んでいる間に変わる状態(装備・効果無効)だけを小さく出す
+    if(m.eq&&m.eq.length)art='<span class="eqs">'+m.eq.map(q=>({mega:'巨大化',unite:'団結の力',mage:'魔導師の力',axe:'デーモンの斧',burial:'早すぎた埋葬'})[q]||q).join('・')+'</span>';
     const up=m.bonus?` up`:'';
     if(side!=='mine')st=`<b class="${m.base!==undefined&&m.atk!==m.base?'up':''}">攻${m.atk}</b><b>守${m.def}</b>`;
     else{const a=atkOf(m,G.s);st=`<b class="${a!==m.atk?'up':''}">攻${a}</b>${a!==m.atk?`<small>元${m.atk}</small>`:''}`}
-    if(m.pos==='def'||m.pos==='set')pos=m.pos==='set'?'<span class="pos set">裏側</span>':'<span class="pos">守備</span>';
-    if(m.negated)art+='<br>効果無効';
+    if(m.pos==='def'||m.pos==='set'){pos=m.pos==='set'?'<span class="pos set">裏側</span>':'<span class="pos">守備</span>';
+      // 守備表示は守備力が主役。攻撃力は小さく添える。説明は横長に収まるよう1行につなぐ
+      if(side==='opp'||side==='mine'){const a=side==='mine'?atkOf(m,G.s):m.atk;st=`<b class="dv" title="守備力">${m.def}</b><small class="av${a!==(m.base??m.atk)?' up':''}">攻${a}</small>`}}
+    if(m.negated)art+=(art?'<br>':'')+'効果無効';
   }else{
-    art=m.kind==='trap'?esc(TRSUM[m.tr]||''):m.eff==='mst'?'魔法・罠1枚を破壊':m.eff==='hfd'?'相手の魔法・罠を全破壊':spellSum(m);if(m.kind==='trap')cls.push('trp');
+    if(m.kind==='trap')cls.push('trp');
     st=`<span class="sub">${m.kind==='trap'?(m.sub==='counter'?'カウンター罠':'通常罠'):{normal:'通常魔法',quick:'速攻魔法',equip:'装備魔法'}[m.sub]||''}</span>`;
   }
   return `<button class="${cls.join(' ')}" data-id="${id}" aria-label="${esc(m.name)}${isM&&pos?(m.pos==='set'?'(裏側守備表示)':'(守備表示)'):''}"><span class="nm">${pos}${side==='grave'?`<small class="own">${m.owner==='opp'?'相手':'自分'}</small>`:''}${nmHTML(m.name)}</span><span class="art">${art}</span><span class="st">${st}</span></button>`;
@@ -1541,7 +1559,7 @@ function paintLP(t){
 }
 
 // 守備表示のカードは横長のまま。文字があふれる時だけ説明の字を小さくする
-function fitDef(){document.querySelectorAll('.card.def,.card.spl:not(.gv),.handrow.side .hz .card').forEach(c=>{const a=c.querySelector('.art');let f=parseFloat(getComputedStyle(a).fontSize);while(c.scrollHeight>c.clientHeight+1&&f>8){f-=.5;a.style.fontSize=f+'px'}})}
+function fitDef(){document.querySelectorAll('.card.def,.card.spl:not(.gv),.handrow.side .hz .card').forEach(c=>{const a=c.querySelector('.art');let f=parseFloat(getComputedStyle(a).fontSize);while((c.scrollHeight>c.clientHeight+1||a.scrollHeight>a.clientHeight+1)&&f>8){f-=.5;a.style.fontSize=f+'px'}})}
 document.fonts&&document.fonts.ready.then(fitDef);
 
 // 攻撃の動き: 攻撃したカードが相手に飛んでいき、当たった所が光って揺れる。破壊されたカードは割れて飛び散る
@@ -1800,7 +1818,7 @@ function renderPrompt(){
   if(s.lp<=0||!G.sel)hideSheet();
   if(!G.sel){const H={main:['メインフェイズ1','手札や場のカードを選んで使う。準備ができたら「バトルフェイズへ」。'],battle:['バトルフェイズ','攻撃するモンスターを選ぶ。速攻魔法はまだ使える。攻撃後に魔法や効果を使うなら「メインフェイズ2へ」。'],main2:['メインフェイズ2','もう攻撃はできない。魔法や効果でダメージを与えられるなら使う。']}[s.phase];el.innerHTML=`<div class="hd">${H[0]}</div><div class="tx">${H[1]}</div>`;return}
   const c=findCard(G.sel.src),k=curKey(G.sel);
-  const text=`<div class="hd">${esc(c.name)}</div><div class="tx">${esc(c.text||'')}</div>`;
+  const text=`<div class="hd">${esc(c.name)}</div><div class="meta">${cardMeta(c,G.sel.src)}</div><div class="tx">${esc(c.text||'')}</div>`;
   const H2={main:'メインフェイズ1',battle:'バトルフェイズ',main2:'メインフェイズ2'}[s.phase];
   el.innerHTML=`<div class="hd">${H2}</div><div class="tx">「${esc(c.name)}」を選択中。操作は画面下のパネルで。</div>`;
   let body='';
@@ -1837,6 +1855,22 @@ function renderPrompt(){
     body=`<div class="row"><button class="btn" id="go">${G.sel.acts[0].t==='flip'?'反転召喚する':G.sel.acts[0].t==='pos'?'攻撃表示にする':G.sel.acts[0].kind==='envoy'?'除外する':G.sel.acts[0].t==='ss'?'特殊召喚する':G.sel.acts[0].t==='summon'?'召喚する':'発動する'}</button><button class="btn ghost" id="cancel">やめる</button></div>`;
   }
   showSheet(text+body);
+}
+function cardMeta(c,id){
+  const isM=!c.kind||c.kind==='monster',x=[];
+  if(isM){
+    if(c.type)x.push(c.type+'族');
+    const a=id&&id[0]==='m'?atkOf(c,G.s):c.atk;x.push(`攻${a} 守${c.def}`);
+    if(c.pos==='def'&&/^[mo]/.test(id||''))x.push('守備表示');if(c.pos==='set'&&/^[mo]/.test(id||''))x.push('裏側守備表示');
+    (c.traits||[]).forEach(t=>TR[t]&&x.push(TR[t]));
+    if(c.tribute)x.push('リリース'+c.tribute+(c.tribute===2?'(この試作では召喚不可。融合素材用)':''));
+    if(c.eq&&c.eq.length)x.push('装備: '+c.eq.map(q=>({mega:'巨大化',unite:'団結の力',mage:'魔導師の力',axe:'デーモンの斧',burial:'早すぎた埋葬'})[q]||q).join('・'));
+    if(c.negated)x.push('効果無効');
+  }else{
+    x.push(c.kind==='trap'?(c.sub==='counter'?'カウンター罠':'通常罠'):{normal:'通常魔法',quick:'速攻魔法',equip:'装備魔法'}[c.sub]||'');
+    const sum=c.kind==='trap'?TRSUM[c.tr]:c.eff==='mst'?'魔法・罠1枚を破壊':c.eff==='hfd'?'相手の魔法・罠を全破壊':spellSum(c);if(sum)x.push(sum);
+  }
+  return x.filter(Boolean).map(v=>String(v).replace(/<[^>]*>/g,'')).map(esc).join(' ・ ');
 }
 function hideSheet(){const sh=$('sheet');if(sh&&sh.classList.contains('show')){sh.classList.remove('show');$('sheetIn').innerHTML='';document.body.style.paddingBottom=''}}
 function showSheet(html){
