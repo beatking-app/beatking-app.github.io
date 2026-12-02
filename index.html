@@ -149,7 +149,7 @@ header.top .logo-tag{font-size:6.5px;letter-spacing:.3em}
 .lvmenu #mdseg button[aria-pressed=true]{border-color:var(--gold);background:#ffc94d1f}
 .bar .selbtn .lv small{font-size:12px;color:var(--ink);margin-left:4px}
 .game{display:grid;gap:14px;padding-block:8px 40px}
-.board{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px clamp(10px,2vw,20px);display:grid;gap:10px}
+.board{position:relative;display:grid;gap:10px}
 .lp{display:grid;grid-template-columns:auto 1fr;grid-template-areas:"num bar";align-items:center;gap:0 16px;padding:4px 6px 6px;cursor:default;background:none;border:0}
 .mylp{font-weight:700}
 .mylp b{font:800 18px "M PLUS Rounded 1c",sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
@@ -159,7 +159,7 @@ header.top .logo-tag{font-size:6.5px;letter-spacing:.3em}
 .handrow.side{grid-template-columns:minmax(0,1fr) clamp(50px,13.5vw,72px)}
 .handrow .zone.hz{grid-column:1;min-height:auto}
 .handrow.side .zone.hz{gap:4px;padding:6px 4px}
-.handrow.side .zone.hz .card{flex:1 1 52px;width:auto;max-width:clamp(64px,17vw,108px);overflow:hidden}
+.handrow.side .zone.hz .card{flex:1 1 52px;width:auto;max-width:var(--cw,clamp(64px,17vw,108px));overflow:hidden}
 .handrow .gcol{grid-column:2;grid-row:2;display:flex;flex-direction:column;gap:6px;padding:0 4px 4px 0}
 .gtile{flex:1 1 0;min-height:46px;display:flex;flex-direction:column;justify-content:space-between;gap:2px;padding:4px;border-radius:9px;border:2px solid #ffffff1f;color:#fff;font:inherit;text-align:left;cursor:pointer;filter:saturate(.5);box-shadow:0 2px 6px #0006}
 .gtile.many{box-shadow:2px 2px 0 -1px #3a4058,4px 4px 0 -2px #2a2f44,0 2px 6px #0006}
@@ -234,7 +234,7 @@ header.top .logo-tag{font-size:6.5px;letter-spacing:.3em}
 .btn.ghost{background:var(--panel2);color:var(--ink);border-color:var(--line);font-weight:700}
 .btn:disabled{opacity:.35;cursor:default}
 .btn:not(:disabled):hover{filter:brightness(1.08)}
-.card{width:clamp(64px,17vw,108px);aspect-ratio:5/7;border-radius:10px;padding:5px;display:flex;flex-direction:column;gap:3px;cursor:pointer;position:relative;border:2px solid #ffffff1f;transition:transform .15s,box-shadow .15s;font-size:13px;line-height:1.2;text-align:left;color:#fff;font-family:inherit;box-shadow:0 2px 6px #0006}
+.card{width:var(--cw,clamp(64px,17vw,108px));aspect-ratio:5/7;border-radius:10px;padding:5px;display:flex;flex-direction:column;gap:3px;cursor:pointer;position:relative;border:2px solid #ffffff1f;transition:transform .15s,box-shadow .15s;font-size:13px;line-height:1.2;text-align:left;color:#fff;font-family:inherit;box-shadow:0 2px 6px #0006}
 .card.mon{background:linear-gradient(160deg,#d08a35,#7f4c16)}
 .card.spl{background:linear-gradient(160deg,#21a08f,#0f4f47)}
 .card.spl.trp{background:linear-gradient(160deg,#c04a8c,#5c1a45)}
@@ -259,7 +259,7 @@ header.top .logo-tag{font-size:6.5px;letter-spacing:.3em}
 .card .up{color:#ffe27a}
 /* 守備表示: 攻撃表示のカードをそのまま横に倒した形と大きさ(幅=攻撃表示の高さ、高さ=攻撃表示の幅。TJ指摘 2026-12-02「やはり守備表示に見えない」)。
    倒したカードの上端にあたる左端に帯、守備力を盾つきで大きく、攻撃力は小さく */
-.card.def{width:calc(clamp(64px,17vw,108px)*1.4);aspect-ratio:7/5;overflow:hidden;padding:3px 4px 3px 15px;gap:1px}
+.card.def{width:calc(var(--cw,clamp(64px,17vw,108px))*1.4);aspect-ratio:7/5;overflow:hidden;padding:3px 4px 3px 15px;gap:1px}
 /* 「守備」「裏側」の札は、倒したカードの上端にあたる左端の縦帯にする(名前の行を狭めない) */
 .card.def .pos{position:absolute;left:0;top:0;bottom:0;width:11px;margin:0;padding:0;float:none;border-radius:0;writing-mode:vertical-rl;display:flex;align-items:center;justify-content:center;letter-spacing:.15em;font-size:8.5px;box-shadow:none}
 .card.mon.def{background:linear-gradient(70deg,#d08a35,#7f4c16)}
@@ -354,6 +354,64 @@ ol.log li.dm{color:var(--ink)}
 .rules summary::after{content:"開く ▾";font-size:12px;font-weight:700;color:var(--mut);white-space:nowrap}
 .rules details[open] summary::after{content:"閉じる ▴"}
 .rules ul{margin:0;padding-left:1.2em;columns:2 300px;column-gap:40px}
+/* スマホ: スクロールせずに1画面で全部見えるように詰める(TJ 2026-12-02)。カードの幅 --cw は fitScreen() が画面の高さに合わせて決める */
+@media(max-width:559px){
+header.top{padding-block:6px 2px}
+header.top .logo-emblem{width:34px}
+header.top .logo-ja{font-size:21px}
+header.top .logo-en{font-size:10px}
+header.top .logo-tag{font-size:5.5px}
+.score{line-height:1.3}
+.bar{margin-bottom:4px}
+.bar .selbtn,.bar .ic,.bar .tt-cur{min-height:42px}
+.game{gap:6px;padding-block:4px 6px}
+.board{gap:5px}
+.lp{padding:0 4px}
+.lp .num{font-size:clamp(46px,calc(var(--cw,66px)*.95),72px);-webkit-text-stroke-width:3px;text-shadow:4px 4px 0 #000,0 0 26px #ff2e4d}
+.lp[data-d="5"] .num{font-size:clamp(40px,calc(var(--cw,66px)*.78),60px)}
+.lp.tgt .num{text-shadow:4px 4px 0 #000,0 0 24px var(--gold)}
+.lp .bar{margin-bottom:10px;height:10px}
+.zl.op{display:none}
+.zone{min-height:calc(var(--cw,17vw)*1.4 + 10px);padding:5px 4px}
+.zone.stz{min-height:auto}
+.mid{padding-block:5px;gap:5px 8px}
+.phase span{padding:3px 10px}
+.mid .btn{min-height:40px;padding:6px 14px}
+.zl{font-size:12px}
+.mylp b{font-size:16px}
+.handrow>.zl{display:none}
+.handrow .zone.hz,.handrow .gcol{grid-row:1}
+.foot{gap:4px}
+.foot ol.log{font-size:11.5px;line-height:1.45;height:2.9em;overflow:auto}
+.foot .log:empty{display:block}
+.foot .status{font-size:13px;line-height:1.4}
+.foot .ctrl .btn{min-height:36px;padding:4px 12px;font-size:13px}
+.card{overflow:hidden;padding:4px}
+.card .nm{font-size:clamp(9px,calc(var(--cw,66px)*.172),12px)}
+.card .st{font-size:clamp(10px,calc(var(--cw,66px)*.188),13px)}
+.card.def .nm{font-size:clamp(9px,calc(var(--cw,66px)*.16),11px)}
+.card.def{padding:3px 4px 3px 15px}
+.card.def .st{font-size:clamp(9.5px,calc(var(--cw,66px)*.178),13px)}
+.card.def .st .dv{flex:none}
+.phase span:not(.on){display:none}
+/* 伏せカードの列(相手の罠・自分の伏せ魔法)は横長の小さいカードにして1段を低くする */
+.zone.stz{min-height:0}
+.zone.stz .card{width:calc(var(--cw,66px)*1.8);aspect-ratio:auto;height:max(34px,calc(var(--cw,66px)*.62));padding:3px 6px;justify-content:center}
+.zone.stz .card .art,.zone.stz .card .st{display:none}
+header.top .logo-emblem{width:30px}
+header.top .logo-ja{font-size:19px}
+header.top .logo-en{font-size:9.5px}
+header.top .logo-tag{font-size:5px}
+.score{font-size:11px}
+.score b{font-size:13px}
+.bar .selbtn,.bar .ic,.bar .tt-cur{min-height:40px}
+.phase span{font-size:12px;padding:3px 9px}
+.mid .btn{font-size:14px;padding:6px 11px}
+.zone{gap:5px}
+#rulesBtn{display:none}
+.foot .ctrl .rl2{display:inline-block;padding:4px 2px;font-size:13px}
+}
+.rl2{display:none}
 </style>
 
 <header class="band top">
@@ -392,7 +450,7 @@ ol.log li.dm{color:var(--ink)}
   <aside class="panel">
         <div class="box prompt" id="prompt" aria-live="polite"></div>
     <div class="foot"><div class="status" id="status" role="status"></div><ol class="log" id="log" aria-label="直前の手"></ol>
-      <div class="ctrl"><button class="btn ghost" id="reset">最初から</button><button class="btn ghost" id="ans">答えを見る</button><button class="btn ghost" id="skip">とばす</button></div></div>
+      <div class="ctrl"><button class="btn ghost" id="reset">最初から</button><button class="btn ghost" id="ans">答えを見る</button><button class="btn ghost" id="skip">とばす</button><button class="rulelink rl2" type="button" data-rules>ルール</button></div></div>
     <div class="box sol" id="sol" hidden></div>
   </aside>
 </main>
@@ -1492,7 +1550,22 @@ function spellSum(c){const e=c.eff;return esc(e==='pump'?`攻撃力+${c.n}`:e===
 const TRSUM={mirror:'攻撃宣言時:攻撃表示を全破壊',armor:'攻撃宣言時:攻撃モンスター破壊',cyl:'攻撃宣言時:無効+攻撃力分ダメージ',dimp:'攻撃宣言時:攻撃モンスター除外',negatk:'攻撃宣言時:無効+バトル終了',hole:'召喚・反転:攻1000以上を破壊',pit:'召喚時:攻1500以上を除外',torrent:'召喚時:全モンスター破壊',decree:'LP半分:魔法・召喚を無効'};
 // カード名は「・」と「の」の後でだけ折り返す(ブラック・/マジシャン)。はみ出す時は fitNames が字を小さくする
 const nmHTML=n=>esc(n).split(/(?<=[・＝の])/).map(w=>`<span class="w">${w}</span>`).join('');
-function fitNames(){document.querySelectorAll('#board .card .nm').forEach(n=>{const ws=[...n.querySelectorAll('.w')];if(!ws.length)return;n.style.fontSize='';n.classList.remove('brk');let f=parseFloat(getComputedStyle(n).fontSize);const ok=()=>ws.every(w=>w.offsetWidth<=n.clientWidth+.5),mn=n.closest('.def')?8:9;while(!ok()&&f>mn){f-=.5;n.style.fontSize=f+'px'}if(!ok())n.classList.add('brk')})}
+// スマホでは盤面から下のボタンまでが1画面に収まるよう、カードの幅(--cw)を縮める。
+// 同じ問題の中では縮むだけにして、手を進めるたびにカードの大きさが揺れないようにする。開いた墓地と解答は数えない
+const FIT={cur:null,w:0,cw:0},PHONE=matchMedia('(max-width:559px)');
+function fitScreen(){
+  const R=document.documentElement.style,ft=document.querySelector('.foot');
+  if(!PHONE.matches||!ft){if(FIT.cw){FIT.cw=0;FIT.cur=null;R.removeProperty('--cw');return true}return false}
+  const mx=Math.round(Math.min(108,Math.max(64,innerWidth*.17))),old=FIT.cw;
+  let cw=FIT.cur===G.cur&&FIT.w===innerWidth&&FIT.cw?FIT.cw:mx;
+  const need=()=>{const g=document.querySelector('#board .gopen');return ft.getBoundingClientRect().bottom+scrollY+6-(g?g.offsetHeight+5:0)};
+  R.setProperty('--cw',cw+'px');
+  for(let n=0;n<40&&cw>54&&need()>innerHeight;n++){cw-=1;R.setProperty('--cw',cw+'px')}
+  if(cw<=54&&need()>innerHeight+40){cw=mx;R.setProperty('--cw',cw+'px')} // 縮めても大きくはみ出す盤面は、読みやすさを優先して元の大きさでスクロール
+  Object.assign(FIT,{cur:G.cur,w:innerWidth,cw});return cw!==old;
+}
+addEventListener('resize',()=>{clearTimeout(FIT.t);FIT.t=setTimeout(()=>{if(G.s&&fitScreen()){fitNames();fitDef()}},150)});
+function fitNames(){document.querySelectorAll('#board .card .nm').forEach(n=>{const ws=[...n.querySelectorAll('.w')];if(!ws.length)return;n.style.fontSize='';n.classList.remove('brk');let f=parseFloat(getComputedStyle(n).fontSize);const ok=()=>ws.every(w=>w.offsetWidth<=n.clientWidth+.5),mn=n.closest('.def')||(FIT.cw&&FIT.cw<60)?8:9;while(!ok()&&f>mn){f-=.5;n.style.fontSize=f+'px'}if(!ok())n.classList.add('brk')})}
 function cardHTML(m,id,side){
   const isM=!m.kind||m.kind==='monster';
   const cls=['card',isM?'mon':'spl'];
@@ -1580,7 +1653,9 @@ function paintLP(t){
 }
 
 // 守備表示のカードは横長のまま。文字があふれる時だけ説明の字を小さくする
-function fitDef(){document.querySelectorAll('.card.def,.card.spl:not(.gv),.handrow.side .hz .card').forEach(c=>{const a=c.querySelector('.art');let f=parseFloat(getComputedStyle(a).fontSize);while((c.scrollHeight>c.clientHeight+1||a.scrollHeight>a.clientHeight+1)&&f>8){f-=.5;a.style.fontSize=f+'px'}})}
+function fitDef(){document.querySelectorAll('.card.def,.card.spl:not(.gv),.handrow.side .hz .card').forEach(c=>{const a=c.querySelector('.art');let f=parseFloat(getComputedStyle(a).fontSize);while((c.scrollHeight>c.clientHeight+1||a.scrollHeight>a.clientHeight+1)&&f>8){f-=.5;a.style.fontSize=f+'px'}})
+  // 守備表示の「攻○○」が欠けて別の数に見えないよう、入りきらない時は字を少し縮め、それでも無理なら出さない(攻撃力はタップで見られる)
+  document.querySelectorAll('#board .card.def .st').forEach(st=>{const v=st.querySelector('.av');if(!v)return;let f=parseFloat(getComputedStyle(st).fontSize);while(v.scrollWidth>v.clientWidth+.5&&f>9){f-=.5;st.style.fontSize=f+'px'}if(v.scrollWidth>v.clientWidth+.5)v.style.display='none'})}
 document.fonts&&document.fonts.ready.then(fitDef);
 
 // 攻撃の動き: 攻撃したカードが相手に飛んでいき、当たった所が光って揺れる。破壊されたカードは割れて飛び散る
@@ -1734,8 +1809,8 @@ function gyOpen(P){
 }
 document.addEventListener('click',e=>{const t=e.target.closest('#board [data-gy]');if(t&&G.s){const k=t.dataset.gy;GY[k]=!GY[k];render()}});
 // 「ルール」(盤面の「バトルフェイズへ」の行)で、ルールのウィンドウを開く
-function rulesDlg(open){const d=$('rulesDlg');if(!d||d.hidden===!open)return;d.hidden=!open;if(open)$('rulesX')?.focus();else $('rulesBtn')?.focus()}
-document.addEventListener('click',e=>{if(e.target.closest('#rulesBtn'))return rulesDlg(true);if(e.target.id==='rulesDlg'||e.target.closest('#rulesX'))rulesDlg(false)});
+function rulesDlg(open){const d=$('rulesDlg');if(!d||d.hidden===!open)return;d.hidden=!open;if(open)$('rulesX')?.focus();else ($('rulesBtn')?.offsetParent?$('rulesBtn'):document.querySelector('[data-rules]'))?.focus()}
+document.addEventListener('click',e=>{if(e.target.closest('#rulesBtn,[data-rules]'))return rulesDlg(true);if(e.target.id==='rulesDlg'||e.target.closest('#rulesX'))rulesDlg(false)});
 const rkB=()=>(RKx()?.badgeHTML()||'').replace('<small> / ','<small>');
 
 function render(){
@@ -1769,7 +1844,7 @@ function render(){
     ${gyCol(P)}
    </div>${gyOpen(P)}`})()}
    ${s.lp<=0?`<div class="win"><div><h2>LP 0</h2><p>削り切った! ${G.hist.length}手でクリア</p>${RKx()?`<p>${RKx().badgeHTML()}</p>`:''}<button class="btn" id="next">次の問題へ</button></div></div>`:''}`;
-  fitNames();fitDef();animLP();markDrag();tutKick();
+  fitScreen();fitNames();fitDef();animLP();markDrag();tutKick();
   renderPrompt();
   const dealt=s.start-s.lp,L=legal(s);
   // 下には、行き詰まった時の案内と、直前の手で起きたことだけを出す(残りのLPは上の数字で分かる)
@@ -1782,6 +1857,7 @@ function render(){
   $('ans').textContent=G.show?'答えを隠す':'答えを見る';
   const so=$('sol');so.hidden=!G.show;
   so.innerHTML=`<h2 style="font-size:18px;margin:0">解答</h2><ol>${pz.sol.map(x=>`<li>${esc(x)}</li>`).join('')}</ol><p>${esc(pz.why)}</p>`;
+  if(fitScreen()){fitNames();fitDef()}
 }
 
 function findCard(id){const s=G.s,i=+id.slice(1);return id[0]==='h'?s.hand[i]:id[0]==='m'?s.mine[i]:id[0]==='g'?s.grave[i]:id[0]==='x'?s.extra[i]:id[0]==='s'?s.sg[i]:id[0]==='t'?s.ost[i]:id[0]==='f'?s.myst[i]:s.opp[i]}
