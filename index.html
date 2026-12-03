@@ -357,6 +357,20 @@ ol.log li.dm{color:var(--ink)}
 /* 数字はロゴの BEATKING と同じ角ばった Chakra Petch(漢字の「攻」「守」などは M PLUS 1 Code) */
 .card .st,.mylp b,.gtile .gh2 b,#fx .dmg,.win h2,body ol.rk-list .v{font-family:"Chakra Petch","M PLUS 1 Code",sans-serif;letter-spacing:.01em}
 .card .st{font-weight:700}
+/* 問題の共有 */
+.shq{margin:0 0 10px;font-weight:700;line-height:1.5}
+.shurl{width:100%;box-sizing:border-box;font:500 13px/1.4 "M PLUS 1 Code",monospace;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;text-overflow:ellipsis}
+.shbtns{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 8px}
+.shbtns .btn{flex:1 1 auto;text-align:center;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+.shnote{margin:4px 0 0;color:var(--mut);font-size:13px;line-height:1.6}
+#fx .shtoast{position:fixed;left:50%;top:14px;transform:translateX(-50%);max-width:calc(100vw - 32px);background:var(--panel2);border:1px solid var(--gold);color:var(--ink);font-weight:700;font-size:14px;padding:8px 14px;border-radius:12px;box-shadow:0 8px 24px #000a;animation:shtIn .25s ease-out,shtOut .4s ease-in 3.2s forwards}
+@keyframes shtIn{from{opacity:0;transform:translate(-50%,-8px)}}
+@keyframes shtOut{to{opacity:0}}
+.win .btn+.btn{margin-left:8px}
+/* 共有のタイルが増えたぶん、狭い画面ではタイルを少し細くして難易度ボタンの幅を残す */
+@media(max-width:420px){.shon .bar{gap:5px}.shon .bar .ic,.shon .bar .tt-cur{width:42px}.shon .bar .ic small,.shon .bar .tt-cur .tt-cur-n{max-width:42px}.shon .bar .selbtn{padding:5px 8px}.shon .bar .selbtn .lv small{font-size:11px;margin-left:3px}}
+@media(max-width:380px){.shon .bar{gap:4px}.shon .bar .ic,.shon .bar .tt-cur{width:40px}.shon .bar .ic small,.shon .bar .tt-cur .tt-cur-n{font-size:8px;max-width:40px}}
+@media(max-width:374px){.shon .bar .selbtn{padding:5px 6px}.shon .bar .selbtn .lv small{font-size:10px;margin-left:2px}}
 /* ダメージステップ: 攻撃宣言したカードを少し浮かせて橙に、攻撃対象を赤く光らせる。当たる動きは「ダメージ計算へ」で出す */
 .card.dat{filter:none;transform:translateY(-8px);box-shadow:0 0 0 2px var(--accent),0 10px 22px #ff6b2c80}
 .card.dtg{animation:dtgP .8s ease-in-out infinite alternate}
@@ -438,6 +452,7 @@ header.top .logo-tag{font-size:5px}
 <div class="band"><div class="bar hside" role="toolbar" aria-label="メニュー">
   <button class="selbtn" id="lvBtn" aria-haspopup="true" aria-expanded="false"><span style="min-width:0"><span class="m">難易度</span><span class="lv" id="lvCur">★6</span></span><span class="arw">▼</span></button>
   <button class="ic" id="rkOpen" hidden>🏆<small>ランキング</small></button>
+  <button class="ic" id="shareBtn" title="この問題を共有" hidden>📤<small>共有</small></button>
   <button class="ic" id="tutBtn">❓<small>遊び方</small></button>
   <button class="ic hapb" id="hapBtn" hidden aria-pressed="true" title="振動オン">📳<small>振動</small></button>
   <div class="lvmenu" id="lvMenu" hidden>
@@ -466,6 +481,13 @@ header.top .logo-tag{font-size:5px}
 </main>
 <div class="sheet" id="sheet" role="region" aria-label="選んだカード" aria-live="polite"><div class="in" id="sheetIn"></div></div>
 
+<div class="modal" id="shareDlg" hidden><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="shareH">
+  <div class="dhd"><h2 id="shareH">この問題を共有</h2><button class="x" id="shareX" aria-label="閉じる">×</button></div>
+  <p class="shq" id="shareQ"></p>
+  <input class="shurl" id="shareUrl" readonly aria-label="共有リンク">
+  <div class="shbtns"><button class="btn" id="shareNative" hidden>共有する</button><button class="btn ghost" id="shareCopy">リンクをコピー</button><a class="btn ghost" id="shareXpost" target="_blank" rel="noopener">Xでポスト</a></div>
+  <p class="shnote">リンクを開くと、同じ盤面のはじめから解けます。共有された問題はランキング・称号の対象外です。</p>
+</div></div>
 <div class="modal" id="rulesDlg" hidden><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="rulesH">
   <div class="dhd"><h2 id="rulesH">ルール(簡略版)</h2><button class="x" id="rulesX" aria-label="閉じる">×</button></div>
   <ul>
@@ -1831,7 +1853,7 @@ function lvMenu(open){const m=$('lvMenu'),b=$('lvBtn');if(!m)return;m.hidden=!op
 $('lvBtn')?.addEventListener('click',()=>lvMenu($('lvMenu').hidden));
 $('lvMenu')?.addEventListener('click',e=>{if(e.target.closest('[data-lvl]'))lvMenu(false);const m=e.target.closest('[data-gmode]');if(m){lvMenu(false);setMode(m.dataset.gmode)}});
 document.addEventListener('click',e=>{if(!$('lvMenu')?.hidden&&!e.target.closest('#lvMenu,#lvBtn'))lvMenu(false)});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){lvMenu(false);rulesDlg(false)}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){lvMenu(false);rulesDlg(false);shareDlg(false)}});
 // 墓地とエクストラデッキ: 手札の右に山で置き、タップで手札の下に全部広げる。墓地のカードを選ぶ時(死者蘇生など)は自動で広げる
 const GY={g:false,x:false,id:null};
 function gyPiles(s){
@@ -1887,8 +1909,9 @@ function render(){
     <div class="zone hz">${s.hand.map((c,h)=>cardHTML(c,'h'+h,'hand')).join('')||'<span class="empty">手札なし</span>'}</div>
     ${gyCol(P)}
    </div>${gyOpen(P)}`})()}
-   ${s.lp<=0?`<div class="win"><div><h2>LP 0</h2><p>削り切った! ${G.hist.length}手でクリア</p>${RKx()?`<p>${RKx().badgeHTML()}</p>`:''}<button class="btn" id="next">次の問題へ</button></div></div>`:''}`;
+   ${s.lp<=0?`<div class="win"><div><h2>LP 0</h2><p>削り切った! ${G.hist.length}手でクリア</p>${RKx()?`<p>${RKx().badgeHTML()}</p>`:''}<button class="btn" id="next">次の問題へ</button>${SHARE_ON?'<button class="btn ghost" id="shareWin" type="button">この問題を共有</button>':''}</div></div>`:''}`;
   fitScreen();fitNames();fitDef();animLP();markDrag();tutKick();
+  {const sb=$('shareBtn');if(sb)sb.disabled=!G.cur||G.cur.id==='tut'}
   renderPrompt();
   const dealt=s.start-s.lp,L=legal(s);
   // 下には、行き詰まった時の案内と、直前の手で起きたことだけを出す(残りのLPは上の数字で分かる)
@@ -1953,6 +1976,78 @@ function mkPuzzle(e,seed,lv){
   return{...e,seed,lv,gen:1,id:`g${seed}-${lv}${e.mode==='set'?'s':''}`,title:`生成問題 ${seed}`,lead:`ソルバーが確かめた、ちょうど0にできる盤面。正解の筋は${e.plans}通り。`,
     sol:steps,why:`手順はソルバーが見つけた一例(攻撃の順番を入れ替えても成立する場合があります)。`+(e.unused.length?`使わないカード:${e.unused.join('、')}。`:'手札はすべて使います。')+`ランダムに並べた手順のうち、削り切れるのは約${(e.ratio*100).toFixed(2)}%。`+(e.mode==='set'&&e.ost?`伏せカード(${e.ost.map(c=>c.name).join('、')})がなければ最大${e.free}まで削れる盤面。相手は一番困るタイミングで発動してくるので、発動させない・発動されても届く順番を選ぶ必要がある。`:'')};
 }
+
+// ===== 問題の共有 =====
+// 共有リンク: 問題の初期盤面をカードの符号(cards.js のキー)+差分で詰める。答えは開いた側でソルバーが解き直す
+const SH={
+  ZK:[['opp','o'],['mine','m'],['hand','h'],['grave','g'],['extra','x'],['sgrave','s'],['ost','t']],
+  nk:null,
+  key(){if(!SH.nk){SH.nk={};for(const[k,v]of Object.entries(C))if(v&&v.name&&!(v.name in SH.nk))SH.nk[v.name]=k}return SH.nk},
+  encCard(o){const k=SH.key()[o.name];if(!k)return[0,o];const b=C[k],d={};
+    for(const f in o)if(JSON.stringify(o[f])!==JSON.stringify(b[f]))d[f]=o[f];
+    for(const f in b)if(!(f in o))d[f]=null;
+    return Object.keys(d).length?[k,d]:[k]},
+  decCard(a){if(a[0]===0)return{...a[1]};const b=C[a[0]];if(!b)throw Error('card');const o={...b,...(a[1]||{})};for(const f in o)if(o[f]===null)delete o[f];return o},
+  b64(s){const u=new TextEncoder().encode(s);let t='';for(const c of u)t+=String.fromCharCode(c);return btoa(t).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')},
+  unb64(s){const t=atob(s.replace(/-/g,'+').replace(/_/g,'/'));return new TextDecoder().decode(Uint8Array.from(t,c=>c.charCodeAt(0)))},
+  encode(p){if(/^p\d+$/.test(p.id||''))return SH.b64(JSON.stringify({v:1,f:p.id}));
+    const d={v:1,lv:p.lv,lp:p.lp,my:p.my||8000};if(p.mode==='set')d.md='s';if(p.plans)d.pl=p.plans;if(p.ratio)d.r=+p.ratio.toFixed(5);
+    for(const[z,c]of SH.ZK)if(p[z]&&p[z].length)d[c]=p[z].map(SH.encCard);
+    return SH.b64(JSON.stringify(d))},
+  decode(s){const d=JSON.parse(SH.unb64(s));if(d.v!==1)throw Error('ver');if(d.f)return{f:d.f};
+    const q={lp:+d.lp,my:+d.my||8000};for(const[z,c]of SH.ZK)if(d[c]||['opp','mine','hand','grave'].includes(z))q[z]=(d[c]||[]).map(SH.decCard);
+    return{q,lv:+d.lv||4,mode:d.md==='s'?'set':'normal',plans:d.pl,ratio:d.r}},
+};
+// 共有リンクは公開版に向ける(claude.ai の中からでも、受け取った人が開けるように)
+const SHARE_BASE=location.host==='beatking-app.github.io'?location.origin+location.pathname:'https://beatking-app.github.io/';
+const shCode=()=>{const m=location.hash.match(/^#q=([\w-]+)/);return m?m[1]:null};
+// false にすると上のタイル・クリア画面のボタン・リンクの読み込みをまとめて止められる
+const SHARE_ON=true; // TJ 2026-12-03「この形で公開」
+const SHQ=SHARE_ON?shCode():null;
+if(SHARE_ON){document.body.classList.add('shon');$('shareBtn').hidden=false}
+const shHash=t=>{let h=5381;for(const c of t)h=(h*33^c.charCodeAt(0))>>>0;return h.toString(36)};
+// 受け取った盤面から問題を組み立てる(作り置きと同じく、答えはソルバーで解き直す)。今のルールで成り立たなければ null
+function shPuzzle(r,code){
+  if(r.f){const f=FIXED.find(q=>q.id===r.f);return f?{...f,shared:1}:null}
+  const q={...r.q};
+  const best=GEN.sv(q);if(best.d<q.lp)return null;
+  let x=init(q);const used=new Set();best.path.forEach(a=>{if(a.h!==undefined)used.add((a.fs?x.myst:x.hand)[a.h].name);x=apply(x,a)});
+  const free=r.mode==='set'?GEN.sv({...q,lp:99999,ost:[],hand:q.hand.filter(c=>c.eff!=='mst'&&c.eff!=='hfd')}).d:0;
+  const e={...q,mode:r.mode==='set'?'set':undefined,free:free||undefined,sol:x.log,plans:r.plans||0,ratio:r.ratio||0,unused:q.hand.filter(c=>!used.has(c.name)).map(c=>c.name)};
+  return{...mkPuzzle(e,'共有',r.lv),id:'pq'+shHash(code),title:'共有された問題',shared:1};
+}
+function shNote(t){const n=document.createElement('div');n.className='shtoast';n.textContent=t;fxLayer().appendChild(n);setTimeout(()=>n.remove(),3600)}
+function openShared(code){
+  let p=null;try{p=shPuzzle(SH.decode(code),code)}catch(e){p=null}
+  try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
+  if(!p)return shNote('共有リンクの問題を読み込めませんでした');
+  if(G.cur&&G.s&&G.s.lp>0&&G.cur.id!=='tut'&&G.cur.id!==p.id){const k=qkOf(G.cur);(G.queues[k]||=[]).unshift({...G.cur,_s:G.s,_hist:G.hist,_show:G.show})}
+  const lv=p.lv||G.lvl;G.mode=p.mode==='set'?'set':'normal';if(G.job&&G.job.qk!==QK(lv))stopGen();G.lvl=lv;RKx()?.setLevel?.(LVL[lv].slice(1));
+  loadPuzzle(p);lvMenu?.(false);scrollTo(0,0);
+  shNote('共有された問題です(ランキング・称号の対象外)');
+}
+function shInfo(){const p=G.cur;if(!p||p.id==='tut')return null;
+  const url=SHARE_BASE+'#q='+SH.encode(p),q=`殴り王 ${LVL[p.lv||G.lvl]}${p.mode==='set'?'・伏せあり':''}｜相手LP ${p.lp} をこのターンで0にできる？`;
+  return{url,q}}
+function shareDlg(open){const d=$('shareDlg');if(!d)return;
+  if(!open){if(!d.hidden){d.hidden=true;$('shareBtn')?.focus()}return}
+  const i=shInfo();if(!i)return;
+  $('shareQ').textContent=i.q;$('shareUrl').value=i.url;
+  $('shareXpost').href='https://x.com/intent/post?text='+encodeURIComponent(i.q+' #殴り王')+'&url='+encodeURIComponent(i.url);
+  $('shareNative').hidden=!navigator.share;$('shareCopy').textContent='リンクをコピー';
+  d.hidden=false;$('shareX')?.focus();
+}
+async function shCopy(){const i=$('shareUrl'),b=$('shareCopy');let ok=false;
+  try{await navigator.clipboard.writeText(i.value);ok=true}catch(e){}
+  if(!ok){try{i.focus();i.select();ok=document.execCommand('copy')}catch(e){}}
+  b.textContent=ok?'コピーしました':'長押しでコピーしてください';if(!ok){i.focus();i.select()}}
+document.addEventListener('click',e=>{const t=e.target;
+  if(t.closest('#shareBtn,#shareWin'))return shareDlg(true);
+  if(t.id==='shareDlg'||t.closest('#shareX'))return shareDlg(false);
+  if(t.closest('#shareCopy'))return void shCopy();
+  if(t.closest('#shareNative')){const i=shInfo();if(i)navigator.share({title:'殴り王',text:i.q,url:i.url}).catch(()=>{});return}
+  if(t.closest('#shareUrl'))t.select?.();
+});
 
 function renderPrompt(){
   const s=G.s,el=$('prompt');
@@ -2057,13 +2152,15 @@ const boot=d=>{
   const ok=x=>x&&x.v===8&&x.queues;
   const sv=ok(d)?d:store.get(FLOW,null);
   if(ok(sv)){G={...G,lvl:sv.lvl||4,mode:sv.mode==='set'?'set':'normal',queues:{3:[],4:[],5:[],s3:[],s4:[],s5:[],...sv.queues},cur:sv.cur,hist:sv.hist||[],s:sv.s,show:!!sv.show};
-    if(!store.get(TUTK,0))return startTut();
+    if(!store.get(TUTK,0)&&!SHQ)return startTut();
     RKx()?.setLevel?.(LVL[G.lvl].slice(1));
     if(G.cur&&G.s){RKx()?.onPuzzle(G.cur.id);render();ensureGen();return}
     return nextPuzzle()}
-  [3,4,5].forEach(l=>G.queues[l]=fixedFor(l));if(!store.get(TUTK,0))return startTut();RKx()?.setLevel?.(LVL[G.lvl].slice(1));nextPuzzle();
+  [3,4,5].forEach(l=>G.queues[l]=fixedFor(l));if(!store.get(TUTK,0)&&!SHQ)return startTut();RKx()?.setLevel?.(LVL[G.lvl].slice(1));nextPuzzle();
 };
-window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
+const bootS=d=>{boot(d);if(SHQ)openShared(SHQ)};
+window.claude?.hot?.ready?window.claude.hot.ready(bootS):bootS(window.claude?.hot?.data??{});
+addEventListener('hashchange',()=>{const c=SHARE_ON&&shCode();if(c)openShared(c)});
 }
 </script>
 <script type="text/plain" id="wk">
