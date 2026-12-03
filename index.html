@@ -78,15 +78,15 @@ if (!cfg || !cfg.apiKey) {
 <title>殴り王（BeatKing）｜遊戯王リーサルクイズ</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&family=Chakra+Petch:wght@700&family=Anton&family=Space+Grotesk:wght@500&family=Noto+Serif+JP:wght@900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@500;700;800;900&family=Oswald:wght@600;700&family=Chakra+Petch:wght@700&family=Anton&family=Space+Grotesk:wght@500&family=Noto+Serif+JP:wght@900&display=swap" rel="stylesheet">
 <style>
 /* VOICE  殴り算(MTG版)の兄弟アプリ。落ち着いた夜の卓で、計算に集中する
    COLOUR 殴り算と同じ紺の地・パネル、金=操作と選択、橙=ロゴの差し色、赤=相手、青=自分
           カードの色だけは遊戯王らしく(モンスター=橙褐、魔法=青緑、融合=紫)
-   TYPE   M PLUS Rounded 1c(殴り算と同じ)。数字も同じ書体の800 */
+   TYPE   Noto Sans JP(TJ 2026-12-03「丸っこくてダサい」で丸ゴシックから変更)。カードの数値・自分LP・ダメージは Oswald */
 :root{color-scheme:dark;--bg:#14161f;--panel:#1d2130;--panel2:#252a3d;--line:#33394f;--ink:#eef0f7;--mut:#9aa1b9;--me:#4fa3ff;--op:#ff6b6b;--gold:#ffc94d;--accent:#ff6b2c;--ok:#3ddc97;--warn:#ffb340;--sel:var(--gold);--red:var(--op)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
-body{background:var(--bg);color:var(--ink);font:500 16px/1.6 "M PLUS Rounded 1c",system-ui,sans-serif;overflow-x:clip;margin:0}
+body{background:var(--bg);color:var(--ink);font:500 16px/1.6 "Noto Sans JP",system-ui,sans-serif;overflow-x:clip;margin:0}
 /* 殴り算と同じく、PCでもスマホと同じ1列(最大520px)を中央に置く。幅でUIを切り替えない */
 .band{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));max-width:552px;margin-inline:auto}
 header{padding-block:22px 12px;display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between}
@@ -152,7 +152,7 @@ header.top .logo-tag{font-size:6.5px;letter-spacing:.3em}
 .board{position:relative;display:grid;gap:10px}
 .lp{display:grid;grid-template-columns:auto 1fr;grid-template-areas:"num bar";align-items:center;gap:0 16px;padding:4px 6px 6px;cursor:default;background:none;border:0}
 .mylp{font-weight:700}
-.mylp b{font:800 18px "M PLUS Rounded 1c",sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
+.mylp b{font:800 18px "Noto Sans JP",sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
 .gzone{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
 /* 手札の右に墓地とエクストラデッキを小さな山で置く。山をタップすると手札の下に全部広げる */
 .handrow{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
@@ -169,7 +169,7 @@ header.top .logo-tag{font-size:6.5px;letter-spacing:.3em}
 .gtile.c-spl{background:linear-gradient(160deg,#21a08f,#0f4f47)}
 .gtile.c-trp{background:linear-gradient(160deg,#c04a8c,#5c1a45)}
 .gtile .gh2{display:flex;align-items:baseline;justify-content:space-between;gap:2px;white-space:nowrap;letter-spacing:-.02em;font-size:10px;font-weight:800;color:#ffffffd9;text-shadow:0 1px 0 #0006}
-.gtile .gh2 b{font:800 16px/1 "M PLUS Rounded 1c",sans-serif;color:#fff}
+.gtile .gh2 b{font:800 16px/1 "Noto Sans JP",sans-serif;color:#fff}
 .gtile .gt{font-size:10px;font-weight:700;line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:keep-all;overflow-wrap:anywhere;text-shadow:0 1px 0 #0006}
 .gtile.open{filter:none;border-color:var(--gold)}
 .gtile.tgtp{filter:none;outline:3px dashed var(--gold);outline-offset:2px}
@@ -197,7 +197,7 @@ header.top .logo-tag{font-size:6.5px;letter-spacing:.3em}
 .lp .bar i{position:relative}
 .lp .bar .trail{position:absolute;left:0;top:0;bottom:0;background:#ffe27a;border-radius:999px}
 #fx{position:fixed;inset:0;pointer-events:none;z-index:50;overflow:hidden}
-#fx .dmg{position:absolute;font:800 clamp(36px,9vw,56px)/1 "M PLUS Rounded 1c",sans-serif;color:#fff;-webkit-text-stroke:3px var(--op);paint-order:stroke fill;text-shadow:0 5px 0 #0009,0 0 24px #ff6b6bb3;white-space:nowrap;font-variant-numeric:tabular-nums;animation:dmgPop 1.2s cubic-bezier(.2,.8,.2,1) forwards}
+#fx .dmg{position:absolute;font:800 clamp(36px,9vw,56px)/1 "Noto Sans JP",sans-serif;color:#fff;-webkit-text-stroke:3px var(--op);paint-order:stroke fill;text-shadow:0 5px 0 #0009,0 0 24px #ff6b6bb3;white-space:nowrap;font-variant-numeric:tabular-nums;animation:dmgPop 1.2s cubic-bezier(.2,.8,.2,1) forwards}
 #fx .dmg.kill{color:var(--gold);-webkit-text-stroke-color:#e0281e;font-size:clamp(44px,11vw,68px)}
 #fx .flash{position:absolute;inset:0;background:radial-gradient(circle at var(--x) var(--y),#ff6b2c66,#ff6b2c00 65%);animation:fxFade .6s ease-out forwards}
 @keyframes dmgPop{0%{transform:translate(-50%,-20%) scale(.3) rotate(-10deg);opacity:0}12%{transform:translate(-50%,-70%) scale(1.4) rotate(4deg);opacity:1}26%{transform:translate(-50%,-70%) scale(1) rotate(0)}70%{opacity:1}100%{transform:translate(-50%,-190%) scale(.9);opacity:0}}
@@ -217,7 +217,7 @@ header.top .logo-tag{font-size:6.5px;letter-spacing:.3em}
 @keyframes tring{from{transform:scale(1);opacity:1}to{transform:scale(1.18);opacity:0}}
 #fx .hand{position:absolute;width:46px;height:56px;filter:drop-shadow(0 4px 5px #000b);animation:ttap 1s ease-in-out infinite}
 @keyframes ttap{0%,100%{transform:translate(0,0)}50%{transform:translate(-2px,-9px) scale(.94)}}
-#fx .bub{position:absolute;width:max-content;max-width:min(300px,calc(100vw - 32px));background:var(--gold);color:#1c1c1c;font:800 15px/1.4 "M PLUS Rounded 1c",sans-serif;padding:8px 13px;border-radius:12px;box-shadow:0 6px 18px #0009;white-space:pre-line;text-align:center}
+#fx .bub{position:absolute;width:max-content;max-width:min(300px,calc(100vw - 32px));background:var(--gold);color:#1c1c1c;font:800 15px/1.4 "Noto Sans JP",sans-serif;padding:8px 13px;border-radius:12px;box-shadow:0 6px 18px #0009;white-space:pre-line;text-align:center}
 .win .tutwin{color:var(--gold);font-weight:800;line-height:1.5}
 @media(prefers-reduced-motion:reduce){#fx .tring,#fx .hand{animation:none}}
 .zone{display:flex;gap:clamp(6px,1.4vw,14px);justify-content:center;flex-wrap:wrap;min-height:clamp(96px,24vw,160px);align-items:center;padding:8px 6px;border-radius:12px;background:repeating-linear-gradient(90deg,transparent 0 calc(20% - 1px),#ffffff0d calc(20% - 1px) 20%),#ffffff05}
@@ -249,12 +249,12 @@ header.top .logo-tag{font-size:6.5px;letter-spacing:.3em}
 .card .nm{font-weight:800;font-size:clamp(11px,1.6vw,14px);word-break:keep-all;overflow-wrap:anywhere;text-shadow:0 1px 0 #0006}
 .card .nm .w{display:inline-block;white-space:nowrap}
 .card .nm.brk .w{display:inline;white-space:normal}
-.card .art{flex:1;border-radius:6px;background:#00000038;display:grid;place-items:center;font:700 clamp(10px,1.5vw,12px)/1.25 "M PLUS Rounded 1c",sans-serif;color:#fff;text-align:center;padding:2px}
+.card .art{flex:1;border-radius:6px;background:#00000038;display:grid;place-items:center;font:700 clamp(10px,1.5vw,12px)/1.25 "Noto Sans JP",sans-serif;color:#fff;text-align:center;padding:2px}
 /* 絵の枠は空のことが多い(カードの上は最小限)。カードの窓に見えるよう薄く縁取るだけ。守備表示では枠を出さず名前を広く */
 .card .art:empty{background:#00000021;box-shadow:inset 0 0 0 1px #ffffff1c}
 .card.def .art:empty{display:none}
 .card.def .st{margin-top:auto}
-.card .st{font:800 clamp(12px,1.9vw,16px)/1 "M PLUS Rounded 1c",sans-serif;display:flex;justify-content:space-between;gap:2px 4px;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
+.card .st{font:800 clamp(12px,1.9vw,16px)/1 "Noto Sans JP",sans-serif;display:flex;justify-content:space-between;gap:2px 4px;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
 .card .st small{font-size:.75em;color:#ffe9a8}
 .card .up{color:#ffe27a}
 /* 守備表示: 攻撃表示のカードをそのまま横に倒した形と大きさ(幅=攻撃表示の高さ、高さ=攻撃表示の幅。TJ指摘 2026-12-02「やはり守備表示に見えない」)。
@@ -272,7 +272,7 @@ header.top .logo-tag{font-size:6.5px;letter-spacing:.3em}
 .card.def .st .dv{color:#cfe6ff;font-size:1.12em;display:inline-flex;align-items:center;gap:2px}
 .card.def .st .dv::before{content:'';flex:none;width:.78em;height:.9em;background:currentColor;-webkit-mask:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 23'><path d='M10 0 20 3.5V11c0 6-4.3 10-10 12C4.3 21 0 17 0 11V3.5z'/></svg>") center/contain no-repeat;mask:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 23'><path d='M10 0 20 3.5V11c0 6-4.3 10-10 12C4.3 21 0 17 0 11V3.5z'/></svg>") center/contain no-repeat}
 .card.def .st .av{font-size:.64em;opacity:.8;min-width:0;overflow:hidden}
-.card .pos{float:right;margin:-3px -5px 1px 3px;font:800 9px/1 "M PLUS Rounded 1c",sans-serif;padding:3px 5px;border-radius:0 7px 0 8px;background:#2a7bff;color:#fff;box-shadow:0 1px 3px #0006}
+.card .pos{float:right;margin:-3px -5px 1px 3px;font:800 9px/1 "Noto Sans JP",sans-serif;padding:3px 5px;border-radius:0 7px 0 8px;background:#2a7bff;color:#fff;box-shadow:0 1px 3px #0006}
 .card .pos.set{background:#1c2140;color:#c9d1ea}
 .card.spent{filter:saturate(.3) brightness(.7)}
 .card.pick{border-color:var(--gold);transform:translateY(-6px);box-shadow:0 6px 18px #ffc94d59}
@@ -287,7 +287,7 @@ header.top .logo-tag{font-size:6.5px;letter-spacing:.3em}
 @media(min-width:560px){.card{width:94px}.card.def{width:131.6px}.card.def .nm{font-size:12px}.card.gv{width:66px}.card .nm{font-size:12px}.card .art{font-size:11px}.card .st{font-size:14px}.zone{min-height:132px;gap:8px}}
 .empty{color:var(--mut);font-size:14px}
 .win{position:absolute;inset:0;border-radius:16px;background:#14161fe8;display:grid;place-items:center;text-align:center;padding:20px}
-.win h2{font:800 clamp(44px,9vw,80px)/1 "M PLUS Rounded 1c",sans-serif;color:var(--gold);margin:0}
+.win h2{font:800 clamp(44px,9vw,80px)/1 "Noto Sans JP",sans-serif;color:var(--gold);margin:0}
 .win p{margin:8px 0 16px;font-size:18px;font-weight:700}
 .panel{display:contents}
 .box{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
@@ -354,6 +354,9 @@ ol.log li.dm{color:var(--ink)}
 .rules summary::after{content:"開く ▾";font-size:12px;font-weight:700;color:var(--mut);white-space:nowrap}
 .rules details[open] summary::after{content:"閉じる ▴"}
 .rules ul{margin:0;padding-left:1.2em;columns:2 300px;column-gap:40px}
+/* 数字は細長いスポーツ系の Oswald(漢字の「攻」「守」などは Noto Sans JP) */
+.card .st,.mylp b,.gtile .gh2 b,#fx .dmg,.win h2,body ol.rk-list .v{font-family:"Oswald","Noto Sans JP",sans-serif;letter-spacing:.01em}
+.card .st{font-weight:700}
 /* ダメージステップ: 攻撃宣言したカードを少し浮かせて橙に、攻撃対象を赤く光らせる。当たる動きは「ダメージ計算へ」で出す */
 .card.dat{filter:none;transform:translateY(-8px);box-shadow:0 0 0 2px var(--accent),0 10px 22px #ff6b2c80}
 .card.dtg{animation:dtgP .8s ease-in-out infinite alternate}
