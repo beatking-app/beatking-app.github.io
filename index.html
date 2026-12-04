@@ -243,6 +243,7 @@ header.top .logo-tag{font-size:6.5px;letter-spacing:.3em}
 .card{width:var(--cw,clamp(64px,17vw,108px));aspect-ratio:5/7;border-radius:10px;padding:5px;display:flex;flex-direction:column;gap:3px;cursor:pointer;position:relative;border:2px solid #ffffff1f;transition:transform .15s,box-shadow .15s;font-size:13px;line-height:1.2;text-align:left;color:#fff;font-family:inherit;box-shadow:0 2px 6px #0006}
 .card.mon{background:linear-gradient(160deg,#d08a35,#7f4c16)}
 .card.spl{background:linear-gradient(160deg,#21a08f,#0f4f47)}
+.exd{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}.exd summary{cursor:pointer;font-weight:700;color:var(--gold)}.exd .exi{margin:10px 0}.exd .exi ol{margin:4px 0 0;padding-left:1.3em}.exd .exw{color:var(--sub)}
 .card.spl.trp{background:linear-gradient(160deg,#c04a8c,#5c1a45)}
 .card.spl.trp .sub{color:#ffd0ea}
 .zone.stz{min-height:auto}
@@ -1561,6 +1562,25 @@ fromBank(b,lvl,mode){try{
   return{...q,mode:mode==='set'?'set':undefined,free:free||undefined,sol:x.log,plans,ratio,unused:p.hand.filter(c=>!used.has(c.name)).map(c=>c.name)};
 }catch(e){return null}},
 };
+// 解説(TJ 2026-12-04「タッチしたら見られる解説」): 解答の手順の途中で相手が別の返し方をした場合に、どう続ければ0にできるか。
+// 相手の伏せの判断がある所ごとに、選ばれなかった返し方を試し、その先の最善の手順をソルバーで書き出す
+GEN.explain=function(q,max=6){
+  const best=GEN.sv(q);let s=init(q);const out=[];
+  const keep=l=>!/を破壊$|は戦闘では破壊されない$|攻撃表示になった$/.test(l);
+  const when=p=>{const a=p.act;if(p.w==='atk')return s.mine[a.a].name+' の攻撃宣言時';if(p.w==='sum')return '召喚した時';
+    if(a.t==='flip')return s.mine[a.a].name+' の反転召喚時';const c=(a.fs?s.myst:s.hand)[a.h];return c?c.name+(c.kind==='monster'?' の召喚時':' の発動時'):'発動時'};
+  for(const a of best.path){
+    if(s.pend&&s.pend.k==='trap'&&out.length<max){
+      for(const o of legal(s)){if(o.t===a.t&&o.i===a.i)continue;
+        const n=apply(s,o);let r;try{r=GEN.sv(n)}catch(e){continue}
+        let x=n;r.path.forEach(b=>x=apply(x,b));
+        out.push({when:when(s.pend),what:o.i<0?'相手が何も発動しなかった場合':'相手が「'+s.ost[o.i].name+'」を発動した場合',steps:x.log.slice(s.log.length).filter(keep),win:x.lp<=0});
+        if(out.length>=max)break}
+    }
+    s=apply(s,a);
+  }
+  return out;
+};
 // 作り置き(bank.py が書き換える。キーは問題の列: 3/4/5=通常、s3/s4/s5=伏せあり)
 GEN.BANK={"5":[[50000074,5600,2,0.00106],[50000214,6400,2,0.00132],[50000451,5500,1,0.00064],[50000510,13300,2,0.00102],[50000708,13000,2,0.00094],[50000719,6000,2,0.00103],[50000860,6350,1,0.00134],[50000870,5800,2,0.00068],[50001143,13700,2,0.00046],[50001417,5600,2,0.00071],[50001425,14200,1,0.00037],[50001841,6800,2,0.00196],[50002302,5950,1,0.00068],[50002551,8450,1,0.00187],[50003129,12700,1,0.00095],[50003137,9600,1,0.00129],[50003216,19300,1,0.00059],[50003480,15000,2,0.00169],[50003514,5200,2,0.00038],[50003678,5300,2,0.0016],[50003908,5200,1,0.00181],[50003918,8100,2,0.00197],[50003982,5350,2,0.001],[50004141,5650,1,0.00125],[50004186,7500,1,0.00198],[50004387,6600,2,0.00137],[50004667,6750,1,0.0004],[50004740,6300,1,0.00136],[50004782,10600,2,0.00113],[50004867,6250,1,0.00173],[50004944,14900,1,0.00033],[50005282,5300,2,0.00044],[50005332,7300,2,0.00136],[50005534,9200,1,0.00099],[50005646,6900,2,0.00041],[50005814,8300,1,0.0017],[50005850,6400,1,2e-05],[50005984,6500,1,0.00125],[50006129,7000,1,0.00107],[50006174,6800,1,0.00168],[50006271,6600,1,0.00057]],"s3":[[74000145,2550,2,0.00126],[74000196,1700,2,0.00196],[74000208,4700,2,0.00079],[74000239,2800,1,0.00397],[74000457,2700,2,0.00351],[74000536,3800,4,0.00143],[74000617,7600,3,0.01193],[74000716,1500,4,0.00393],[74000782,2600,1,0.00402],[74000853,2000,6,0.01218],[74000979,5300,2,0.00424],[74001010,2900,3,0.0062],[74001510,2500,6,0.00404],[74001527,6400,6,0.01231],[74001976,4000,2,0.01294],[74002292,2950,2,0.00392],[74002460,6700,4,0.00555],[74002571,5300,2,0.00154],[74002854,2550,4,0.00416],[74002961,2550,4,0.00098],[74003054,2100,2,0.01493],[74003064,2700,6,0.01231],[74003101,2300,2,0.00716],[74003172,2000,6,0.01009],[74003440,3200,2,0.00336],[74003707,6500,6,0.0065],[74003760,3000,2,0.00567],[74003826,2000,1,0.00865],[74003956,2000,1,0.00054],[74004100,2400,4,0.00858]],"s4":[[73000525,2300,1,0.00044],[73000788,2100,2,0.00147],[73001617,3000,4,0.00549],[73001944,3700,3,0.00115],[73002896,3200,1,0.00018],[73003194,2250,2,0.00288],[73004059,2100,2,0.00049],[73004148,2400,4,0.00355]],"s5":[[71000271,3700,2,0.00138],[62001560,3550,1,0.00068]]};
 
@@ -1736,7 +1756,7 @@ tick(){
     if(QZ.plan.length){QZ.plan.shift();QZ.step(it.a);
       if(it.choice&&G.s.lp>0){let p=[];try{p=solve(lean(G.s),new Map(),QZ.CAP).path}catch(e){}QZ.plan=p.filter(QZ.mine).map(a=>({a}))}
       if(QZ.fast===2)return QZ.tick();
-      QZ.tm=setTimeout(QZ.tick,QZ.fast?380:G.s.dstep?650:1150);return}
+      QZ.tm=setTimeout(QZ.tick,QZ.fast?150:G.s.dstep?450:380);return} // TJ 2026-12-04: 通常の再生を以前の早送りの速さに。早送りはさらに速く
   }
   QZ.ph='done';const o=QZ.q.opts[QZ.pick];
   if(!QZ.solved){if(G.s.lp<=0&&!QZ.watch&&!QZ.tried.length){QZ.streak(true);QZ.solved=true;window.RK?.onClear?.()}else{if(QZ.st().cur)QZ.streak(false);QZ.solved=true;window.RK?.onFail?.(QZ.watch?'答えを見た':'不正解だった')}}
@@ -2180,10 +2200,19 @@ function render(){
   $('log').scrollTop=1e5;
   $('ans').textContent=G.show?'答えを隠す':'答えを見る';
   const so=$('sol');so.hidden=!G.show;
-  so.innerHTML=`<h2 style="font-size:18px;margin:0">解答</h2><ol>${pz.sol.map(x=>`<li>${esc(x)}</li>`).join('')}</ol><p>${esc(pz.why)}</p>`;
+  so.innerHTML=`<h2 style="font-size:18px;margin:0">解答</h2><ol>${pz.sol.map(x=>`<li>${esc(x)}</li>`).join('')}</ol><p>${esc(pz.why)}</p>${pz.ost&&pz.ost.length?`<details class="exd" id="exD"${G.exOpen?' open':''}><summary>解説:相手がほかの返し方をしたら(タップで開く)</summary><div id="exB">${exHTML(pz)}</div></details>`:''}`;
+  if(G.exOpen&&pz.ost&&!EXC[pz.id])exRun(pz);
   if(fitScreen()){fitNames();fitDef()}
 }
 
+// 解説(タップで開く): 相手が別のタイミングで伏せを使った場合の続き。重いので開いた時に計算してしまっておく
+const EXC={};
+function exHTML(pz){const e=EXC[pz.id];if(!e)return '<p class="exw">計算中…</p>';
+  const head='<p>解答の手順は、相手が一番よい返し方をした場合の流れです。相手がほかの返し方をしても、次のように続ければ0にできます。</p>';
+  if(!e.length)return head.replace(/相手がほかの返し方をしても、次のように続ければ0にできます。/,'この手順では、相手が伏せを使っても得をする場面はありません。');
+  return head+e.map(x=>`<div class="exi"><b>${esc(x.when)}に、${esc(x.what)}</b><ol>${x.steps.map(l=>`<li>${esc(l)}</li>`).join('')}</ol></div>`).join('')}
+function exRun(pz){if(EXC[pz.id]||pz._exq)return;pz._exq=1;setTimeout(()=>{try{EXC[pz.id]=GEN.explain(pz)}catch(e){EXC[pz.id]=[]}delete pz._exq;const b=$('exB');if(b&&G.cur&&G.cur.id===pz.id)b.innerHTML=exHTML(pz)},30)}
+document.addEventListener('toggle',e=>{if(e.target.id!=='exD')return;G.exOpen=e.target.open;if(G.exOpen&&G.cur)exRun(G.cur)},true);
 function findCard(id){const s=G.s,i=+id.slice(1);return id[0]==='h'?s.hand[i]:id[0]==='m'?s.mine[i]:id[0]==='g'?s.grave[i]:id[0]==='x'?s.extra[i]:id[0]==='s'?s.sg[i]:id[0]==='t'?s.ost[i]:id[0]==='f'?s.myst[i]:s.opp[i]}
 
 function onGenerated(e,seed,lvl){
@@ -2956,6 +2985,25 @@ fromBank(b,lvl,mode){try{
   const free=mode==='set'?GEN.sv({...q,lp:99999,ost:[],hand:q.hand.filter(c=>c.eff!=='mst'&&c.eff!=='hfd')}).d:0;
   return{...q,mode:mode==='set'?'set':undefined,free:free||undefined,sol:x.log,plans,ratio,unused:p.hand.filter(c=>!used.has(c.name)).map(c=>c.name)};
 }catch(e){return null}},
+};
+// 解説(TJ 2026-12-04「タッチしたら見られる解説」): 解答の手順の途中で相手が別の返し方をした場合に、どう続ければ0にできるか。
+// 相手の伏せの判断がある所ごとに、選ばれなかった返し方を試し、その先の最善の手順をソルバーで書き出す
+GEN.explain=function(q,max=6){
+  const best=GEN.sv(q);let s=init(q);const out=[];
+  const keep=l=>!/を破壊$|は戦闘では破壊されない$|攻撃表示になった$/.test(l);
+  const when=p=>{const a=p.act;if(p.w==='atk')return s.mine[a.a].name+' の攻撃宣言時';if(p.w==='sum')return '召喚した時';
+    if(a.t==='flip')return s.mine[a.a].name+' の反転召喚時';const c=(a.fs?s.myst:s.hand)[a.h];return c?c.name+(c.kind==='monster'?' の召喚時':' の発動時'):'発動時'};
+  for(const a of best.path){
+    if(s.pend&&s.pend.k==='trap'&&out.length<max){
+      for(const o of legal(s)){if(o.t===a.t&&o.i===a.i)continue;
+        const n=apply(s,o);let r;try{r=GEN.sv(n)}catch(e){continue}
+        let x=n;r.path.forEach(b=>x=apply(x,b));
+        out.push({when:when(s.pend),what:o.i<0?'相手が何も発動しなかった場合':'相手が「'+s.ost[o.i].name+'」を発動した場合',steps:x.log.slice(s.log.length).filter(keep),win:x.lp<=0});
+        if(out.length>=max)break}
+    }
+    s=apply(s,a);
+  }
+  return out;
 };
 // 作り置き(bank.py が書き換える。キーは問題の列: 3/4/5=通常、s3/s4/s5=伏せあり)
 GEN.BANK={"5":[[50000074,5600,2,0.00106],[50000214,6400,2,0.00132],[50000451,5500,1,0.00064],[50000510,13300,2,0.00102],[50000708,13000,2,0.00094],[50000719,6000,2,0.00103],[50000860,6350,1,0.00134],[50000870,5800,2,0.00068],[50001143,13700,2,0.00046],[50001417,5600,2,0.00071],[50001425,14200,1,0.00037],[50001841,6800,2,0.00196],[50002302,5950,1,0.00068],[50002551,8450,1,0.00187],[50003129,12700,1,0.00095],[50003137,9600,1,0.00129],[50003216,19300,1,0.00059],[50003480,15000,2,0.00169],[50003514,5200,2,0.00038],[50003678,5300,2,0.0016],[50003908,5200,1,0.00181],[50003918,8100,2,0.00197],[50003982,5350,2,0.001],[50004141,5650,1,0.00125],[50004186,7500,1,0.00198],[50004387,6600,2,0.00137],[50004667,6750,1,0.0004],[50004740,6300,1,0.00136],[50004782,10600,2,0.00113],[50004867,6250,1,0.00173],[50004944,14900,1,0.00033],[50005282,5300,2,0.00044],[50005332,7300,2,0.00136],[50005534,9200,1,0.00099],[50005646,6900,2,0.00041],[50005814,8300,1,0.0017],[50005850,6400,1,2e-05],[50005984,6500,1,0.00125],[50006129,7000,1,0.00107],[50006174,6800,1,0.00168],[50006271,6600,1,0.00057]],"s3":[[74000145,2550,2,0.00126],[74000196,1700,2,0.00196],[74000208,4700,2,0.00079],[74000239,2800,1,0.00397],[74000457,2700,2,0.00351],[74000536,3800,4,0.00143],[74000617,7600,3,0.01193],[74000716,1500,4,0.00393],[74000782,2600,1,0.00402],[74000853,2000,6,0.01218],[74000979,5300,2,0.00424],[74001010,2900,3,0.0062],[74001510,2500,6,0.00404],[74001527,6400,6,0.01231],[74001976,4000,2,0.01294],[74002292,2950,2,0.00392],[74002460,6700,4,0.00555],[74002571,5300,2,0.00154],[74002854,2550,4,0.00416],[74002961,2550,4,0.00098],[74003054,2100,2,0.01493],[74003064,2700,6,0.01231],[74003101,2300,2,0.00716],[74003172,2000,6,0.01009],[74003440,3200,2,0.00336],[74003707,6500,6,0.0065],[74003760,3000,2,0.00567],[74003826,2000,1,0.00865],[74003956,2000,1,0.00054],[74004100,2400,4,0.00858]],"s4":[[73000525,2300,1,0.00044],[73000788,2100,2,0.00147],[73001617,3000,4,0.00549],[73001944,3700,3,0.00115],[73002896,3200,1,0.00018],[73003194,2250,2,0.00288],[73004059,2100,2,0.00049],[73004148,2400,4,0.00355]],"s5":[[71000271,3700,2,0.00138],[62001560,3550,1,0.00068]]};
