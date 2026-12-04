@@ -1650,6 +1650,15 @@ make(p){
   return{opts,path:best.path,step:pick.i,score:pick.score};
 },
 // 問題の場面(正解手順を step 手目の直前まで進めた盤面)。説明文つきの盤面に手順を当て直す
+// 解説(TJ 2026-12-04「解説も出ない」): 正解の手順、ほかの選択肢がなぜ届かないか、伏せありなら相手の別の返し方。重いので押した時に計算
+explain(){const q=QZ.q,p=G.cur;if(q._ex)return q._ex;const L='ABC',ex={wrong:[],br:[]};
+  q.opts.forEach((o,i)=>{if(o.ok)return;try{let n=apply(QZ.scene(p,q),o.a);for(let k=0;n.pend&&k<8;k++)n=apply(n,worstOpp(n));
+    const why=n.my<=0?'自分のLPが0になってしまう':'その後どう動いても、相手のLPが '+Math.max(0,n.lp-(n.my>0?GEN.sv(n).d:0))+' 残る';ex.wrong.push(L[i]+' '+o.label+':'+why)}catch(e){}});
+  if(p.ost&&p.ost.length)try{ex.br=GEN.explain(p)}catch(e){}
+  return q._ex=ex},
+exHTML(){const q=QZ.q,p=G.cur,ex=q._ex,L='ABC',ok=q.opts.findIndex(o=>o.ok);
+  const body=!ex?'<p class="exw">計算中…</p>':`<p><b>正解 ${L[ok]} ${esc(q.opts[ok].label)}</b></p><p>最初からの手順:</p><ol>${(p.sol||[]).map(l=>`<li>${esc(l)}</li>`).join('')}</ol>${ex.wrong.length?`<p><b>ほかの選択肢</b></p><ul>${ex.wrong.map(w=>`<li>${esc(w)}</li>`).join('')}</ul>`:''}${p.why?`<p class="exw">${esc(p.why)}</p>`:''}${ex.br.length?`<p><b>相手がほかの返し方をしたら</b></p>${ex.br.map(x=>`<div class="exi"><b>${esc(x.when)}に、${esc(x.what)}</b><ol>${x.steps.map(l=>`<li>${esc(l)}</li>`).join('')}</ol></div>`).join('')}`:''}`;
+  return `<div class="qz qzx"><div class="qhr"><div class="qh">解説</div><button class="qzmin" data-qzex="0">閉じる ▼</button></div><div class="exd" style="max-height:60vh;overflow:auto;border:0;margin:0">${body}</div></div>`},
 scene(p,q){let s=init(p);for(const a of q.path.slice(0,q.step))s=apply(s,a);s.log=[];return s},
 
 };
@@ -1740,7 +1749,8 @@ newPuzzle(){if(QZ.q&&!QZ.solved&&QZ.qid)QZ.streak(false);QZ.solved=false;QZ.stop
   const fresh=!G.hist.length;
   setTimeout(()=>{if(QZ.qid!==G.cur?.id)return;if(!fresh){G.s=init(G.cur);G.hist=[];G.sel=null;render()}setTimeout(QZ.build,40)},0)},
 tap(id){if(QZ.ph!=='think'||!QZ.q)return;if(!QZ.rev)return QZ.show();QZ.mini=false;QZ.info=QZ.info===id?null:id;QZ.prompt()},
-go(i,watch){const o=QZ.q.opts[i];QZ.stop();QZ.pick=i;QZ.watch=!!watch;QZ.ph='play';QZ.info=null;
+go(i,watch){const o=QZ.q.opts[i];QZ.stop();QZ.fast=1; // TJ 2026-12-04: 再生はいつも早送りの速さ。早送り・結果へのボタンはなし
+  QZ.pick=i;QZ.watch=!!watch;QZ.ph='play';QZ.info=null;
   G.s=QZ.scene(G.cur,QZ.q);G.hist=[];G.sel=null;
   QZ.plan=[{a:o.a,choice:1}];
   render();QZ.tm=setTimeout(QZ.tick,500)},
@@ -1779,18 +1789,18 @@ prompt(){
     showSheet(`<div class="qz${QZ.anim?' pop':''}"><div class="qhr"><div class="qh">次の一手は?</div><button class="qzmin" data-qzmini="1" aria-label="選択肢をたたんで盤面を見る">盤面を見る ▼</button></div>${pre.length?`<div class="qs">ここまで: ${pre.map(esc).join(' / ')}</div>`:'<div class="qs">ターンのはじめ</div>'}${info}
       <div class="qo">${q.opts.map((o,i)=>{const t=QZ.tried.includes(i);return`<button data-qzopt="${i}" ${t?'disabled':''}><i>${L[i]}</i>${esc(o.label)}${t?'<small>✕</small>':''}</button>`}).join('')}</div></div>`);return}
   if(QZ.ph==='play'){const o=q.opts[QZ.pick];
-    showSheet(`<div class="qz"><div class="qc"><span>${QZ.watch?'答え':'あなたの選択'}: <b>${L[QZ.pick]}</b> ${esc(o.label)}</span></div><div class="row"><button class="btn ghost" data-qzfast="1">⏩ 早送り</button><button class="btn ghost" data-qzfast="2">⏭ 結果へ</button></div></div>`);return}
+    showSheet(`<div class="qz"><div class="qc"><span>${QZ.watch?'答え':'あなたの選択'}: <b>${L[QZ.pick]}</b> ${esc(o.label)}</span></div></div>`);return}
   // 結果
   const o=q.opts[QZ.pick];
   if(s.lp<=0){hideSheet();const w=document.querySelector('#board .win>div');
-    if(w&&!w.querySelector('.qzr')){const d=document.createElement('div');d.className='qzr';d.innerHTML=QZ.watch?'<b>これが答え</b>':QZ.tried.length?'<b>正解!(2回目)</b>連続正解は0から':`<b>正解!</b>${/^p/.test(G.cur.id)&&G.lvl===5?'':G.lvl===5&&window.RK?'★8 連続 '+window.RK.badgeHTML().match(/<b>(\d+)/)?.[1]:'連続正解 '+QZ.st().cur}`;w.querySelector('h2')?.after(d)}
+    if(w&&!w.querySelector('.qzr')){const d=document.createElement('div');d.className='qzr';d.innerHTML=QZ.watch?'<b>これが答え</b>':QZ.tried.length?'<b>正解!(2回目)</b>連続正解は0から':`<b>正解!</b>${/^p/.test(G.cur.id)&&G.lvl===5?'':G.lvl===5&&window.RK?'★8 連続 '+window.RK.badgeHTML().match(/<b>(\d+)/)?.[1]:'連続正解 '+QZ.st().cur}`;w.querySelector('h2')?.after(d);const xb=document.createElement('button');xb.className='btn ghost qzxb';xb.dataset.qzex='1';xb.textContent='解説を見る';d.after(xb)}
     return}
   const left=q.opts.some((x,i)=>!x.ok&&!QZ.tried.includes(i)&&i!==QZ.pick)||q.opts.some((x,i)=>x.ok);
   showSheet(`<div class="qz"><div class="miss">不正解…</div><div class="mh">LPを0にできなかった</div><div class="qs" style="text-align:center">${L[QZ.pick]} ${esc(o.label)}</div>
     <div class="row"><button class="btn" data-qzretry="1">もう一回選ぶ</button></div><div class="row"><button class="btn ghost" data-qzans="1">答えを見る</button><button class="btn ghost" data-qznext="1">次の問題</button></div></div>`);
 },
 });
-document.addEventListener('click',e=>{const t=e.target.closest('[data-qzmini],[data-qzopt],[data-qzfast],[data-qzretry],[data-qzans],[data-qznext],[data-qzmode]');if(!t)return;
+document.addEventListener('click',e=>{const t=e.target.closest('[data-qzmini],[data-qzopt],[data-qzfast],[data-qzretry],[data-qzans],[data-qznext],[data-qzmode],[data-qzex]');if(!t)return;
   if(t.dataset.qzmode)return lvMenu(false),QZ.setOn(t.dataset.qzmode==='1');
   if(!QZ.on||!QZ.q)return;
   if(t.dataset.qzmini){QZ.mini=t.dataset.qzmini==='1';return QZ.prompt()}
@@ -1799,6 +1809,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-qzmini],[d
   if(t.dataset.qzretry){QZ.stop();QZ.ph='think';QZ.hold();G.s=QZ.scene(G.cur,QZ.q);G.hist=[];return render()}
   if(t.dataset.qzans)return QZ.go(QZ.q.opts.findIndex(o=>o.ok),true);
   if(t.dataset.qznext){QZ.stop();return nextPuzzle()}
+  if(t.dataset.qzex){if(t.dataset.qzex==='0')return hideSheet();showSheet(QZ.exHTML());if(!QZ.q._ex)setTimeout(()=>{QZ.explain();if(document.querySelector('.qzx'))showSheet(QZ.exHTML())},30);return}
 });
 }
 if(typeof module!=='undefined')module.exports=QZ;
