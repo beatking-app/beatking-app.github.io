@@ -1642,19 +1642,29 @@ body.qzbad::before{content:"";position:fixed;inset:0;z-index:25;background:#000b
 .qz .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.qz .row .btn{flex:1}
 .win .qzr{font-size:15px;color:var(--mut);line-height:1.6;margin:0 0 14px}.win .qzr b{color:var(--gold);font-size:22px;display:block}
 .win .qzr+p{display:none}
-.win .qzr em{font-style:normal;color:var(--red)}`;
+.win .qzr em{font-style:normal;color:var(--red)}
+/* PC(広い画面)では選択肢をたたまず、盤面の右に常に出す(TJ 2026-12-04)。盤面の列を左に寄せて、右に選択肢の欄を置く */
+@media(min-width:1000px){
+body.quiz{padding-bottom:0!important}
+body.quiz .band{margin-left:max(16px,calc(50% - 476px));margin-right:auto}
+body.quiz .sheet{left:max(592px,calc(50% + 100px));right:auto;top:50%;bottom:auto;width:376px;transform:translateY(-50%)}
+body.quiz .sheet .in{max-width:none;border-bottom:1px solid var(--gold);border-radius:16px;max-height:calc(100vh - 32px);padding-bottom:14px}
+body.quiz .qzmin{display:none}
+}`;
   document.head.appendChild(st);
   const md=$('mdseg');if(md){const l=document.createElement('div');l.className='lbl';l.style.marginTop='12px';l.textContent='遊び方';
     const g=document.createElement('div');g.id='qzseg';g.setAttribute('role','group');g.setAttribute('aria-label','遊び方');
     g.innerHTML='<button data-qzmode="1"><b>選ぶだけ</b><span>次の一手を選ぶと、あとは自動で動く</span></button><button data-qzmode="0"><b>自分で動かす</b><span>全部の手を自分で操作する</span></button>';
     md.after(l,g)}
   QZ.sync();
+  matchMedia('(min-width:1000px)').addEventListener?.('change',()=>{if(QZ.on&&QZ.q&&QZ.rev)QZ.prompt()});
 },
 sync(){document.body.classList.toggle('quiz',QZ.on);document.querySelectorAll('#qzseg button').forEach(b=>b.setAttribute('aria-pressed',String((b.dataset.qzmode==='1')===QZ.on)))},
 setOn(v){if(v===QZ.on)return;QZ.on=v;document.body.classList.remove('qzbad');store.set('nk_quiz',v);QZ.stop();QZ.qid=null;QZ.sync();
   if(G.cur&&G.s){G.s=init(G.cur);G.hist=[];G.sel=null}render()},
 // 盤面全体をまず見せ、少しおいてから質問と選択肢を浮かび上がらせる(盤面をタップするとすぐ出る)
 hold(){clearTimeout(QZ.rt);QZ.rev=false;QZ.rt=setTimeout(QZ.show,1700)},
+wide(){return matchMedia('(min-width:1000px)').matches},
 show(){clearTimeout(QZ.rt);if(QZ.rev)return;QZ.rev=true;QZ.mini=false;QZ.anim=true;QZ.prompt();QZ.anim=false},
 // 連続正解数(選択式だけの記録。1回目で正解した時だけ数え、不正解・答えを見る・解かずに次へで0に戻る)
 st(){const v=store.get('nk_qz_streak',null);return v&&typeof v.cur==='number'?v:{cur:0,best:0}},
@@ -1710,7 +1720,7 @@ prompt(){
   if(QZ.ph==='think'){
     if(!QZ.rev)return hideSheet();
     // 選択肢を小さくたたんで盤面を見られる(TJ 2026-12-04)。たたんだバーをタップで戻す
-    if(QZ.mini)return showSheet('<button class="qzbar" data-qzmini="0"><b>次の一手は?</b><span>選択肢を出す ▲</span></button>');
+    if(QZ.mini&&!QZ.wide())return showSheet('<button class="qzbar" data-qzmini="0"><b>次の一手は?</b><span>選択肢を出す ▲</span></button>');
     let info='';if(QZ.info){const c=findCard(QZ.info);if(c)info=`<div class="qi"><b>${esc(c.name)}</b><div class="meta">${cardMeta(c,QZ.info)}</div>${esc(c.text||'')}</div>`}
     const pre=QZ.pre||[];
     showSheet(`<div class="qz${QZ.anim?' pop':''}"><div class="qhr"><div class="qh">次の一手は?</div><button class="qzmin" data-qzmini="1" aria-label="選択肢をたたんで盤面を見る">盤面を見る ▼</button></div>${pre.length?`<div class="qs">ここまで: ${pre.map(esc).join(' / ')}</div>`:'<div class="qs">ターンのはじめ</div>'}${info}
