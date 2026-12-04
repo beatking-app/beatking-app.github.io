@@ -1005,20 +1005,23 @@ window.TT = (() => {
 </script>
 <script>
 {
-const TR={pierce:'貫通',twice:'2回攻撃',direct:'直接攻撃',wall:'戦闘で破壊されない',reflect:'戦闘ダメージ反射',fragile:'対象で破壊',flipup:'攻撃されると攻撃表示に',envoy:'除外 or 連続攻撃',cannon:'リリースで500',ddl:'戦闘後に除外',ox:'獣・獣戦士・鳥獣に貫通',bmg:'墓地のBM1体につき+300',token:'トークン',marsh:'裏側で攻撃されると攻撃側に1000',bsg:'裏側の時、対象にする魔法を無効',flip:'リバース'};
+const TR={pierce:'貫通',twice:'2回攻撃',direct:'直接攻撃',wall:'戦闘で破壊されない',reflect:'戦闘ダメージ反射',fragile:'対象で破壊',flipup:'攻撃されると攻撃表示に',envoy:'除外 or 連続攻撃',cannon:'リリースで500',ddl:'戦闘後に除外',ox:'獣・獣戦士・鳥獣に貫通',bmg:'墓地のBM1体につき+300',token:'トークン',marsh:'裏側で攻撃されると攻撃側に1000',bsg:'裏側の時、対象にする魔法を無効',flip:'リバース',lance:'聖槍:ほかの魔法・罠の効果を受けない',dress:'聖衣:効果の対象にならず、効果で破壊されない'};
 const EQN={mega:'巨大化',unite:'団結の力',mage:'魔導師の力',axe:'デーモンの斧',burial:'早すぎた埋葬'};
 // 状態の複製。同じ状態を何度も複製するので、文字列化した結果を覚えておく(探索では記録のキーにも使う)
 const CJ=new WeakMap();
 const jsonOf=s=>{let j=CJ.get(s);if(j===undefined){j=JSON.stringify(s);CJ.set(s,j)}return j};
 const clone=s=>JSON.parse(jsonOf(s));
 const has=(m,t)=>(m.traits||[]).includes(t);
-const mon=(m,owner)=>({...m,owner:m.owner||owner||'me',base:m.base??m.atk,traits:[...(m.traits||[])],bonus:0,att:0,eq:[],eqc:[]});
+const mon=(m,owner)=>({...m,owner:m.owner||owner||'me',base:m.base??m.atk,traits:[...(m.traits||[])],bonus:0,att:0,eq:[],eqc:[],...(m.mats&&!m.t0?{t0:[...(m.traits||[])]}:{})});
+// 禁じられた聖槍(ほかの魔法・罠の効果を受けない)・禁じられた聖衣(効果の対象にならず、効果で破壊されない)
+const tgS=m=>!has(m,'lance')&&!has(m,'dress'),tgM=m=>!has(m,'dress'),noKill=m=>has(m,'lance')||has(m,'dress');
 const faceUp=s=>s.mine.filter(x=>x.pos!=='set').length;
 const isMain=s=>s.phase==='main'||s.phase==='main2';
 const OXT=['獣','獣戦士','鳥獣'];
 function atkOf(m,s){
   if(!s||!m.eq)return m.atk+(m.bonus||0);
   let a=m.atk;
+  if(has(m,'lance'))return Math.max(0,a+m.bonus+(has(m,'bmg')?300*s.grave.filter(g=>g.name==='ブラック・マジシャン').length:0));
   if(m.eq.includes('mega'))a=s.my<s.lp?m.atk*2:s.my>s.lp?Math.floor(m.atk/2):m.atk;
   a+=m.bonus;
   if(has(m,'bmg'))a+=300*s.grave.filter(g=>g.name==='ブラック・マジシャン').length;
@@ -1040,7 +1043,7 @@ function fusionOpts(s,h){
   }
   return r;
 }
-const allIds=s=>[...s.opp.map((_,j)=>'o'+j),...s.mine.map((_,j)=>'m'+j)];
+const allIds=s=>[...s.opp.map((o,j)=>tgM(o)?'o'+j:null),...s.mine.map((m,j)=>tgM(m)?'m'+j:null)].filter(Boolean);
 function oppFlipOpts(s){
   const f=s.pend.k,all=allIds(s),r=[];
   if(!all.length)return[{t:'oflip'}];
@@ -1074,13 +1077,14 @@ function legal(s){
       return;
     }
     if(c.sub!=='quick'&&!main)return;
-    const e=c.eff,O=f=>s.opp.forEach((o,j)=>{if(!f||f(o))r.push({t:'spell',h,tgt:'o'+j})}),M=f=>s.mine.forEach((m,j)=>{if(m.pos!=='set'&&(!f||f(m)))r.push({t:'spell',h,tgt:'m'+j})});
+    const e=c.eff,O=(f,raw)=>s.opp.forEach((o,j)=>{if((!f||f(o))&&(raw||tgS(o)))r.push({t:'spell',h,tgt:'o'+j})}),M=f=>s.mine.forEach((m,j)=>{if(m.pos!=='set'&&tgS(m)&&(!f||f(m)))r.push({t:'spell',h,tgt:'m'+j})});
     const up=o=>o.pos!=='set';
-    if(e==='destroyMax'||e==='destroyMin'){const C2=s.opp.filter(up);if(!C2.length)return;const v=C2.map(o=>o[c.stat]);const x=e==='destroyMax'?Math.max(...v):Math.min(...v);O(o=>up(o)&&o[c.stat]===x)}
-    else if(e==='pump'||e==='shrink'||e==='chalice'){M();O(up)}
+    if(e==='destroyMax'||e==='destroyMin'){const C2=s.opp.filter(up);if(!C2.length)return;const v=C2.map(o=>o[c.stat]);const x=e==='destroyMax'?Math.max(...v):Math.min(...v);O(o=>up(o)&&o[c.stat]===x,1)}
+    else if(e==='pump'||e==='shrink'||e==='chalice'||e==='lance'||e==='dress'){M();O(up)}
+    else if(e==='defuse'){const st=(s.ost||[]).some(t=>t.w==='sum');s.mine.forEach((m,j)=>{if(m.mats&&tgS(m)){if(st){r.push({t:'spell',h,mode:'ss',tgt:'m'+j});r.push({t:'spell',h,mode:'keep',tgt:'m'+j})}else r.push({t:'spell',h,tgt:'m'+j})}})}
     else if(e==='equip'||e==='grant')M();
-    else if(e==='doubleType'){if(s.mine.some(m=>m.type===c.type))r.push({t:'spell',h})}
-    else if(e==='ec'){s.opp.forEach((o,j)=>{if(!up(o))return;r.push({t:'spell',h,mode:'pos',tgt:'o'+j});s.mine.forEach((_,k)=>r.push({t:'spell',h,mode:'steal',rel:'m'+k,tgt:'o'+j}))})}
+    else if(e==='doubleType'){if(s.mine.some(m=>m.type===c.type&&!has(m,'lance')))r.push({t:'spell',h})}
+    else if(e==='ec'){s.opp.forEach((o,j)=>{if(!up(o)||!tgS(o))return;r.push({t:'spell',h,mode:'pos',tgt:'o'+j});s.mine.forEach((_,k)=>r.push({t:'spell',h,mode:'steal',rel:'m'+k,tgt:'o'+j}))})}
     else if(e==='reborn'){if(canSum)s.grave.forEach((_,j)=>r.push({t:'spell',h,tgt:'g'+j}))}
     else if(e==='burial'){if(canSum&&s.my>800)s.grave.forEach((g,j)=>{if(g.owner==='me')r.push({t:'spell',h,tgt:'g'+j})})}
     else if(e==='moon')O(up);
@@ -1108,7 +1112,7 @@ function legal(s){
   s.mine.forEach((m,a)=>{
     if(m.pos==='set')return;
     if(main&&has(m,'cannon'))s.mine.forEach((_,j)=>r.push({t:'eff',a,kind:'cannon',rel:'m'+j}));
-    if(s.phase==='main'&&has(m,'envoy')&&!m.used)s.opp.forEach((_,j)=>r.push({t:'eff',a,kind:'envoy',tgt:'o'+j}));
+    if(s.phase==='main'&&has(m,'envoy')&&!m.used)s.opp.forEach((o,j)=>{if(tgM(o))r.push({t:'eff',a,kind:'envoy',tgt:'o'+j})});
   });
   if(s.phase==='battle'){
     const pend=s.mine.find(m=>m.pend);
@@ -1172,23 +1176,32 @@ function apply0(s0,act){
     const P=x=>L(c.name+':'+x);
     if(c.sub!=='equip'&&e!=='burial')s.sg.push(c);
     if(k==='o'&&has(T,'bsg')&&T.pos==='set'){if(c.sub==='equip')s.sg.push(c);P('裏側の '+T.name+' に発動を無効にされた');return s}
+    if((e==='destroyMax'||e==='destroyMin'||e==='hammer')&&noKill(T)){P(T.name+' は効果では破壊されない');return s}
     if(e==='destroyMax'||e==='destroyMin'){killOpp(T);P(T.name+' を破壊');return s}
     if(e==='hammer'){if(k==='o')killOpp(T);else killMine(T);P(T.name+' を破壊');return s}
-    if(e==='raigeki'){[...s.opp].forEach(killOpp);P('相手フィールドのモンスターをすべて破壊');return s}
+    if(e==='raigeki'){const D=s.opp.filter(o=>!noKill(o));D.forEach(killOpp);P(s.opp.length?'相手フィールドのモンスターを破壊('+s.opp.map(o=>o.name).join('と')+' は破壊されない)':'相手フィールドのモンスターをすべて破壊');return s}
     if(k==='o'&&has(T,'fragile')){killOpp(T);P(T.name+' は効果の対象になったので破壊された');return s}
     if(e==='pump'){T.bonus=(T.bonus||0)+c.n;if(k==='o')T.atk+=c.n;P(T.name+' の攻撃力 +'+c.n+'('+(k==='m'?atkOf(T,s):T.atk)+')')}
     if(e==='shrink'){const d=Math.floor(T.base/2);if(k==='o')T.atk-=d;else T.bonus-=d;P(T.name+' の元々の攻撃力を半分に('+(k==='m'?atkOf(T,s):T.atk)+')')}
     if(e==='chalice'){T.traits=T.traits.filter(t=>t==='token');T.bonus=(T.bonus||0)+400;if(k==='o')T.atk+=400;T.negated=1;P(T.name+' の攻撃力 +400、効果を無効化('+(k==='m'?atkOf(T,s):T.atk)+')')}
     if(e==='equip'){T.eq.push(c.q);T.eqc.push(c);P(T.name+' に装備('+atkOf(T,s)+')')}
     if(e==='grant'){T.traits.push(c.trait);T.gp=1;T.eq.push('meteor');T.eqc.push(c);P(T.name+' に装備して「'+TR[c.trait]+'」')}
-    if(e==='doubleType'){s.mine.filter(m=>m.type===c.type&&m.pos!=='set').forEach(m=>{m.bonus+=atkOf(m,s)});P(c.type+'族の攻撃力が倍に')}
+    if(e==='lance'){T.traits.push('lance');if(k==='o')T.atk=Math.max(0,T.base-800);else T.bonus=(T.bonus0||0)-800;P(T.name+' の攻撃力 −800、ほかの魔法・罠の効果を受けない('+(k==='m'?atkOf(T,s):T.atk)+')')}
+    if(e==='dress'){T.traits.push('dress');if(k==='o')T.atk=Math.max(0,T.atk-600);else T.bonus-=600;P(T.name+' の攻撃力 −600、効果の対象にならず効果では破壊されない('+(k==='m'?atkOf(T,s):T.atk)+')')}
+    if(e==='defuse'){s.mine.splice(s.mine.indexOf(T),1);leave(T);s.extra.push({mats:T.mats,name:T.name,atk:T.base,def:T.def,type:T.type,traits:T.t0||T.traits,text:T.text});
+      const G=[],pool=s.grave.map((g,i)=>[g,i]).filter(([g])=>g.owner==='me');for(const n of T.mats){const i=pool.findIndex(([g])=>g.name===n);if(i<0){G.length=0;break}G.push(pool.splice(i,1)[0])}
+      const ok=G.length===T.mats.length&&act.mode!=='keep'&&!s.noSum&&s.mine.length+G.length<=5;
+      if(!ok){P(T.name+' をエクストラデッキに戻した'+(act.mode==='keep'?'(素材は特殊召喚しない)':G.length?'':'(墓地に素材がそろっていない)'));return s}
+      G.map(x=>x[1]).sort((a,b)=>b-a).forEach(i=>s.grave.splice(i,1));G.forEach(([g])=>sum(mon({...g,owner:'me'})));
+      P(T.name+' をエクストラデッキに戻し、墓地の '+G.map(([g])=>g.name).join('と')+' を特殊召喚');return s}
+    if(e==='doubleType'){s.mine.filter(m=>m.type===c.type&&m.pos!=='set'&&!has(m,'lance')).forEach(m=>{m.bonus+=atkOf(m,s)});P(c.type+'族の攻撃力が倍に')}
     if(e==='ec'&&act.mode==='pos'){T.pos=T.pos==='atk'?'def':'atk';P(T.name+' を'+(T.pos==='atk'?'攻撃':'守備')+'表示に')}
     if(e==='ec'&&act.mode==='steal'){const R=s.mine[ix(act.rel)];killMine(R);s.opp.splice(s.opp.indexOf(T),1);s.mine.push(mon(T,'opp'));P(R.name+' をリリースし '+T.name+' のコントロールを得た'+(T.pos==='def'?'(守備表示のまま)':''))}
     if(e==='reborn'){const g=s.grave.splice(ix(act.tgt),1)[0];sum(mon({...g,owner:'me'}));P(g.name+' を墓地から特殊召喚(攻撃力 '+g.atk+')')}
     if(e==='burial'){const g=s.grave.splice(ix(act.tgt),1)[0];s.my-=800;const m=mon(g,'me');m.eq.push('burial');m.eqc.push(c);sum(m);P('800LP払い('+'自分LP '+s.my+')、'+g.name+' を特殊召喚して装備')}
     if(e==='moon'){T.pos='set';T.posChanged=1;P(T.name+' を裏側守備表示に')}
     if(e==='crush'){killOpp(T);P(T.name+' を破壊')}
-    if(e==='blackhole'){[...s.mine].forEach(killMine);[...s.opp].forEach(killOpp);P('フィールドのモンスターをすべて破壊')}
+    if(e==='blackhole'){s.mine.filter(m=>!noKill(m)).forEach(killMine);s.opp.filter(o=>!noKill(o)).forEach(killOpp);P('フィールドのモンスターをすべて破壊'+([...s.mine,...s.opp].length?'('+[...s.mine,...s.opp].map(x=>x.name).join('と')+' は破壊されない)':''))}
     if(e==='burn')dmg(c.n,c.name);
     if(e==='mst'){const x=s.ost.splice(ix(act.tgt),1)[0];P('相手の伏せカード「'+x.name+'」を破壊')}
     if(e==='hfd'){P('相手の伏せカード「'+s.ost.map(x=>x.name).join('」「')+'」をすべて破壊');s.ost=[]}
@@ -1250,7 +1263,12 @@ function sumHit(c,s,ids){
 }
 function trapOK(c,s,p){
   if(p.w==='neg')return c.tr==='decree';
-  if(p.w==='atk')return c.w==='atk';
+  if(p.w==='atk'){if(c.w!=='atk')return false;const m=s.mine[p.act.a];
+    // 効果を受けない/対象にならない/破壊されない攻撃モンスターには、効かない罠は発動しない
+    if(m&&has(m,'lance')&&(c.tr==='armor'||c.tr==='dimp'||c.tr==='cyl'))return false;
+    if(m&&has(m,'dress')&&(c.tr==='armor'||c.tr==='dimp'||c.tr==='cyl'))return false;
+    if(c.tr==='mirror'&&!s.mine.some(x=>isAtkPos(x)&&!noKill(x)))return false;
+    return true}
   if(p.w==='sum')return c.w==='sum'&&!!sumHit(c,s,p.ids);
   return false;
 }
@@ -1285,8 +1303,11 @@ function trapRes(s0,act){
     s.anySum=true;toGrave({...cd,owner:'me'});L(cd.name+' の召喚を無効にされ、破壊された');return s;
   }
   if(p.w==='atk'){
-    const m=s.mine[p.act.a];m.att++;s.mine.forEach(x=>x.pend=false);
-    if(c.tr==='mirror'){const D=s.mine.filter(isAtkPos);D.forEach(kill);L(D.map(x=>x.name).join('と')+' を破壊')}
+    const m=s.mine[p.act.a];
+    if(c.tr==='mirror'){const D=s.mine.filter(x=>isAtkPos(x)&&!noKill(x));D.forEach(kill);L(D.map(x=>x.name).join('と')+' を破壊');
+      // 攻撃モンスターが残ったら、攻撃はそのまま続く
+      if(s.mine.includes(m)){L(m.name+' は破壊されない');return apply(s,{...p.act,a:s.mine.indexOf(m),pa:1})}}
+    m.att++;s.mine.forEach(x=>x.pend=false);
     if(c.tr==='armor'){kill(m);L(m.name+' を破壊')}
     if(c.tr==='dimp'){out(m);L(m.name+' を除外')}
     if(c.tr==='cyl'){const n=atkOf(m,s);s.my=Math.max(0,s.my-n);L(m.name+' の攻撃は無効 → 自分が '+n+' ダメージ(自分LP '+s.my+')')}
@@ -1294,7 +1315,7 @@ function trapRes(s0,act){
     return s;
   }
   if(p.w==='sum'){
-    if(c.tr==='torrent'){const D=[...s.mine,...s.opp];D.forEach(kill);L('フィールドのモンスターをすべて破壊');return s}
+    if(c.tr==='torrent'){const D=[...s.mine,...s.opp].filter(x=>!noKill(x));D.forEach(kill);L('フィールドのモンスターをすべて破壊');return s}
     const m=s.mine[sumHit(c,s,p.ids).i];
     if(c.tr==='hole'){kill(m);L(m.name+' を破壊')}
     if(c.tr==='pit'){out(m);L(m.name+' を破壊して除外')}
@@ -1326,7 +1347,7 @@ function lean(x){return JSON.parse(JSON.stringify(x,(k,v)=>k==='text'?undefined:
 
 // ---- ダメージステップ ----
 // 使えるのは攻撃力・守備力を変える速攻魔法だけ(突進・収縮・禁じられた聖杯・リミッター解除)
-const DSE=new Set(['pump','shrink','chalice','doubleType']);
+const DSE=new Set(['pump','shrink','chalice','doubleType','lance','dress']);
 function dstepOpts(s){
   const t={...s,dstep:null,phase:'battle',myst:[]},r=[{t:'dmg'}];
   legal(t).forEach(a=>{if(a.t==='spell'&&!a.fs&&DSE.has(s.hand[a.h].eff))r.push(a)});
@@ -1418,6 +1439,13 @@ MST:{kind:'spell',sub:'quick',eff:'mst',name:'サイクロン',text:'速攻魔�
 HFD:{kind:'spell',sub:'normal',eff:'hfd',name:'ハーピィの羽根帚',text:'相手フィールドの魔法・罠カードをすべて破壊する。'},
 });
 
+// 速攻魔法の追加(TJ 2026-12-04、バーンカードの代わり)
+Object.assign(C,{
+DEFUSE:{kind:'spell',sub:'quick',eff:'defuse',name:'融合解除',text:'速攻魔法。フィールドの融合モンスター1体を対象として発動できる。その融合モンスターを持ち主のEXデッキに戻す。その後、融合召喚に使った融合素材モンスター一組が自分の墓地に揃っていれば、その一組を自分フィールドに特殊召喚できる。(最初から場にいる融合モンスターは、墓地の同名モンスターを素材にしたものとする)'},
+LANCE:{kind:'spell',sub:'quick',eff:'lance',name:'禁じられた聖槍',text:'速攻魔法。フィールドの表側表示モンスター1体を対象として発動できる。そのモンスターはターン終了時まで、攻撃力が800ダウンし、このカード以外の魔法・罠カードの効果を受けない。'},
+DRESS:{kind:'spell',sub:'quick',eff:'dress',name:'禁じられた聖衣',text:'速攻魔法。フィールドの表側表示モンスター1体を対象として発動できる。ターン終了時までそのモンスターは、攻撃力が600ダウンし、効果の対象にならず、効果では破壊されない。'},
+});
+
 const P=[
 {title:'死霊とマシュマロン',lv:3,my:8000,lp:4500,lead:'戦闘では倒せない壁が2枚。地割れは1枚しかない。',
 opp:[D(C.MARSH),D(C.REAPER),A(C.BEWD)],mine:[{...C.BM},{...C.WOLF},{...C.AMAZ}],hand:[C.FISSURE,C.TOSSHIN,C.SHRINK],
@@ -1448,15 +1476,20 @@ MINE:['MCHASER','VORSE','GSOS','BM','WOLF','ELF','AMAZ','LEG','CD','CTD','BEWD',
 HANDM:['MCHASER','VORSE','MSHIELD','WOLF','ELF','AMAZ','LEG','SKULL','CD','GOBLIN','OX','CANNON','DDL'],
 SPELLS:['HINOTAMA','HAMMER','RAIGEKI','TOSSHIN','SHRINK','LIMIT','FISSURE','SMASH','MEGA','UNITE','MAGE','AXE','METEOR','EC','REBORN','FUSION','CHALICE','MOON','BURIAL','BHOLE','CRUSH','OOKAZI','GOAT'],
 GRAVE:['BM','CD','BEWD','SKULL','WOLF'],
+// 盤面の作り方の版。作り置き(BANK)の行は5番目の値が版(無ければ1)。版1はバーンカード入り、版2(TJ 2026-12-04)は
+// バーンカードの代わりに 融合解除・禁じられた聖槍・禁じられた聖衣 を入れる。版を分けて、作り置きのシードが同じ盤面のままになるようにする
+V:2,
+SPELLS2:['LANCE','HAMMER','RAIGEKI','TOSSHIN','SHRINK','LIMIT','FISSURE','SMASH','MEGA','UNITE','MAGE','AXE','METEOR','EC','REBORN','FUSION','CHALICE','MOON','BURIAL','BHOLE','CRUSH','DRESS','GOAT','DEFUSE'],
 // 召喚に反応する罠は「召喚しない」だけで避けられることが多いので出にくくする
 TRAPS:['MIRROR','ARMOR','CYL','DIMP','NEGATK','MIRROR','ARMOR','CYL','DIMP','NEGATK','DECREE','DECREE','HOLE','PIT','TORRENT'],
-candidate(r,mode){
-  if(mode==='set')return GEN.candSet(r);
+candidate(r,mode,v=GEN.V){
+  if(mode==='set')return GEN.candSet(r,v);
+  const SP=v>=2?GEN.SPELLS2:GEN.SPELLS;
   const pick=a=>a[Math.floor(r()*a.length)],int=(a,b)=>a+Math.floor(r()*(b-a+1));
   const opp=[];for(let i=int(1,3);i--;){const k=pick(GEN.OPP);const w=k==='MARSH'||k==='REAPER'||k==='BSG'||k==='MSHIELD'||k==='GSOS'||!!C[k].flip;const x=r();opp.push({...C[k],pos:C[k].flip?(x<.85?'set':'atk'):w?(x<.45?'def':x<.85?'set':'atk'):(x<.15?'def':x<.3?'set':'atk')})} // リバースモンスターは表側守備で置かない(TJ 2026-12-04)
   const mine=[];for(let i=int(0,3);i--;){const m={...C[pick(GEN.MINE)]};const x=r();if(m.flip)m.pos='set';else if(x<.15)m.pos='def';else if(x<.22)m.pos='set';mine.push(m)}
   const hand=[];const used=new Set();
-  for(let i=int(2,4);i--;){const s=pick(GEN.SPELLS);if(used.has(s))continue;used.add(s);hand.push({...C[s]})}
+  for(let i=int(2,4);i--;){const s=pick(SP);if(used.has(s))continue;used.add(s);hand.push({...C[s]})}
   if(r()<.4){const k=pick(GEN.HANDM);const m={...C[k],kind:'monster'};if(k==='SKULL'||k==='MSHIELD')m.tribute=1;if(k==='CD'){m.ss='cyber';m.tribute=1}hand.push(m)}
   if(used.has('MEGA')&&(used.has('LIMIT')||used.has('SHRINK')))return null;
   let extra=[];
@@ -1465,13 +1498,16 @@ candidate(r,mode){
     else{extra=[{...C.BEUD}];mine.push({...C.BEWD});hand.push({...C.BEWD,kind:'monster',tribute:2})}
     if(mine.length>5)return null;
   }
+  // 融合解除: 融合で出すか、最初から場にいるサイバー・ツイン・ドラゴン(素材のサイバー・ドラゴン2体は墓地)
+  const dfg=used.has('DEFUSE')&&!used.has('FUSION')?(mine.push({...C.CTD}),[{...C.CD,owner:'me'},{...C.CD,owner:'me'}]):[];
+  if(mine.length>5)return null;
   if(mine.some(m=>m.name==='ブラック・マジシャン・ガール')&&r()<.6)opp.push({...C.BM,pos:r()<.5?'atk':'def'});
   if(used.has('LIMIT')&&![...mine,...hand].some(m=>m.type==='機械'))return null;
   if(!mine.length&&!hand.some(c=>c.kind==='monster'))return null;
-  const grave=used.has('REBORN')||used.has('BURIAL')?[{...C[pick(GEN.GRAVE)],owner:used.has('BURIAL')||r()<.5?'me':'opp'}]:[];
+  const grave=[...(used.has('REBORN')||used.has('BURIAL')?[{...C[pick(GEN.GRAVE)],owner:used.has('BURIAL')||r()<.5?'me':'opp'}]:[]),...dfg];
   if(opp.length>5)return null;
   const my=pick([2000,3000,4000,5000,6000,7000,8000]);
-  const sgrave=mine.some(m=>m.flip==='holy')&&r()<.7?[{...C[pick(GEN.SPELLS.filter(x=>!used.has(x)&&x!=='MEGA'&&x!=='FUSION'))]}]:[];
+  const sgrave=mine.some(m=>m.flip==='holy')&&r()<.7?[{...C[pick(SP.filter(x=>!used.has(x)&&x!=='MEGA'&&x!=='FUSION'))]}]:[];
   const res={my,opp,mine,grave,hand,extra,sgrave};
   if(mode==='set'){
     // 伏せありモード: 正体の分かっている罠を1〜2枚。ときどき伏せを割る魔法を手札に
@@ -1484,7 +1520,8 @@ candidate(r,mode){
 // 伏せありモードの盤面(TJ 2026-12-04「盤面の作り方に問題があるのでは」)。
 // 先に相手の伏せを決め、それを越える手段(ダメージステップの速攻魔法、囮の魔法、召喚の手段、サイクロン)を手札に入れる。
 // 攻撃反応の罠が効くように、自分の攻撃役は2〜3体、相手の壁は少なめにする
-candSet(r){
+candSet(r,v=GEN.V){
+  const SP=v>=2?GEN.SPELLS2:GEN.SPELLS,v2=v>=2;
   const pick=a=>a[Math.floor(r()*a.length)],int=(a,b)=>a+Math.floor(r()*(b-a+1));
   const ATK=['MIRROR','ARMOR','CYL','DIMP','NEGATK'],SUM=['HOLE','PIT','TORRENT'];
   const ost=[];const k1=r()<.6?pick(ATK):r()<.6?'DECREE':pick(SUM);ost.push({...C[k1]});
@@ -1494,15 +1531,16 @@ candSet(r){
   const ATTK=['MCHASER','VORSE','GSOS','BM','WOLF','ELF','AMAZ','LEG','CD','SKULL','HARPY','GOBLIN','BMG','OX','CANNON','DDL','BEWD'];
   const mine=[];for(let i=atkT?2:int(1,2);i--;)mine.push({...C[pick(ATTK)]});
   const hand=[],used=new Set(),add=k=>{if(used.has(k)||hand.length>=4)return;used.add(k);hand.push({...C[k]})};
-  if(atkT){add(pick(['TOSSHIN','TOSSHIN','SHRINK','CHALICE','LIMIT']));if(r()<.5)add(pick(['TOSSHIN','SHRINK','LIMIT','EC','MOON']))}
-  if(dec){add(pick(['HINOTAMA','OOKAZI']));add(pick(['OOKAZI','TOSSHIN','AXE','UNITE','MEGA','EC']))}
+  if(atkT){add(pick(v2?['TOSSHIN','TOSSHIN','SHRINK','CHALICE','LIMIT','LANCE','DRESS']:['TOSSHIN','TOSSHIN','SHRINK','CHALICE','LIMIT']));if(r()<.5)add(pick(['TOSSHIN','SHRINK','LIMIT','EC','MOON']))}
+  if(dec){if(v2){add(pick(['LANCE','DRESS','MOON','FISSURE']));add(pick(['DRESS','TOSSHIN','AXE','UNITE','MEGA','EC']))}else{add(pick(['HINOTAMA','OOKAZI']));add(pick(['OOKAZI','TOSSHIN','AXE','UNITE','MEGA','EC']))}}
   if(sumT){if(r()<.5)add('REBORN');else{const k=pick(GEN.HANDM);const m={...C[k],kind:'monster'};if(k==='SKULL'||k==='MSHIELD')m.tribute=1;if(k==='CD'){m.ss='cyber';m.tribute=1}hand.push(m)}}
-  for(let i=1;i--;)add(pick(GEN.SPELLS.filter(x=>x!=='FUSION'&&x!=='GOAT')));
+  for(let i=1;i--;)add(pick(SP.filter(x=>x!=='FUSION'&&x!=='GOAT')));
   if(r()<.4)add('MST');
   if(used.has('MEGA')&&(used.has('LIMIT')||used.has('SHRINK')))return null;
   if(used.has('LIMIT')&&!mine.some(m=>m.type==='機械'))mine.push({...C[pick(['CD','MCHASER','CANNON'])]});
   if(mine.length>5||hand.length<3)return null;
-  const grave=used.has('REBORN')?[{...C[pick(GEN.GRAVE)],owner:r()<.5?'me':'opp'}]:[];
+  if(used.has('DEFUSE')){mine.push({...C.CTD});if(mine.length>5)return null}
+  const grave=[...(used.has('REBORN')?[{...C[pick(GEN.GRAVE)],owner:r()<.5?'me':'opp'}]:[]),...(used.has('DEFUSE')?[{...C.CD,owner:'me'},{...C.CD,owner:'me'}]:[])];
   const my=pick(ost.some(c=>c.tr==='cyl')?[2000,2500,3000,4000]:[3000,4000,6000,8000]);
   return{my,opp,mine,grave,hand,extra:[],sgrave:[],ost};
 },
@@ -1554,7 +1592,7 @@ ev(p,lvl,mode){
 // 作り置きの問題(GEN.BANK: [seed, LP, 正解の筋の数, 偶然解ける割合])から盤面を組み立て直す。
 // 重い数え上げを省くので1秒かからない。カードや生成の仕組みが変わって成り立たなくなったものは null(とばす)
 fromBank(b,lvl,mode){try{
-  const[seed,L,plans,ratio]=b;const p=GEN.candidate(GEN.rng(seed),mode);if(!p)return null;
+  const[seed,L,plans,ratio,ver]=b;const p=GEN.candidate(GEN.rng(seed),mode,ver||1);if(!p)return null;
   const q={...p,lp:L};
   const best=GEN.sv(q);if(best.d<L)return null;
   let x=init(q);const used=new Set();best.path.forEach(a=>{if(a.h!==undefined)used.add((a.fs?x.myst:x.hand)[a.h].name);x=apply(x,a)});
@@ -1583,7 +1621,7 @@ GEN.explain=function(q,max=6,s0,path){
   return out;
 };
 // 作り置き(bank.py が書き換える。キーは問題の列: 3/4/5=通常、s3/s4/s5=伏せあり)
-GEN.BANK={"5":[[50000074,5600,2,0.00106],[50000214,6400,2,0.00132],[50000451,5500,1,0.00064],[50000510,13300,2,0.00102],[50000708,13000,2,0.00094],[50000719,6000,2,0.00103],[50000860,6350,1,0.00134],[50000870,5800,2,0.00068],[50001143,13700,2,0.00046],[50001425,14200,1,0.00037],[50003129,12700,1,0.00095],[50003137,9600,1,0.00129],[50003216,19300,1,0.00059],[50003480,15000,2,0.00169],[50003514,5200,2,0.00038],[50003678,5300,2,0.0016],[50003908,5200,1,0.00181],[50003918,8100,2,0.00197],[50003982,5350,2,0.001],[50004141,5650,1,0.00125],[50004186,7500,1,0.00198],[50004387,6600,2,0.00137],[50004667,6750,1,0.0004],[50004782,10600,2,0.00113],[50004944,14900,1,0.00033],[50005282,5300,2,0.00044],[50005534,9200,1,0.00099],[50005646,6900,2,0.00041],[50005814,8300,1,0.0017],[50005850,6400,1,2e-05],[50005984,6500,1,0.00125],[50006129,7000,1,0.00107],[50006174,6800,1,0.00168],[50006271,6600,1,0.00057]],"s3":[[74000145,2550,2,0.00126],[74000196,1700,2,0.00196],[74000208,4700,2,0.00079],[74000239,2800,1,0.00397],[74000536,3800,4,0.00143],[74000617,7600,3,0.01193],[74000716,1500,4,0.00393],[74000782,2600,1,0.00402],[74000853,2000,6,0.01218],[74000979,5300,2,0.00424],[74001010,2900,3,0.0062],[74001510,2500,6,0.00404],[74001527,6400,6,0.01231],[74001976,4000,2,0.01294],[74002292,2950,2,0.00392],[74002460,6700,4,0.00555],[74002571,5300,2,0.00154],[74002854,2550,4,0.00416],[74002961,2550,4,0.00098],[74003054,2100,2,0.01493],[74003064,2700,6,0.01231],[74003101,2300,2,0.00716],[74003172,2000,6,0.01009],[74003707,6500,6,0.0065],[74003760,3000,2,0.00567],[74003826,2000,1,0.00865],[74003956,2000,1,0.00054],[74004100,2400,4,0.00858]],"s4":[[73000525,2300,1,0.00044],[73000788,2100,2,0.00147],[73001944,3700,3,0.00115],[73002896,3200,1,0.00018],[73003194,2250,2,0.00288],[73004059,2100,2,0.00049],[73004148,2400,4,0.00355],[73005260,3550,1,0.00061]],"s5":[[71000271,3700,2,0.00138],[62001560,3550,1,0.00068],[72005041,5700,2,0.00093],[91001760,4600,1,0.00053]]};
+GEN.BANK={"5":[[50000074,5600,2,0.00106],[50000214,6400,2,0.00132],[50000451,5500,1,0.00064],[50000510,13300,2,0.00102],[50000708,13000,2,0.00094],[50000719,6000,2,0.00103],[50000860,6350,1,0.00134],[50000870,5800,2,0.00068],[50001143,13700,2,0.00046],[50001425,14200,1,0.00037],[50003129,12700,1,0.00095],[50003137,9600,1,0.00129],[50003216,19300,1,0.00059],[50003480,15000,2,0.00169],[50003514,5200,2,0.00038],[50003678,5300,2,0.0016],[50003908,5200,1,0.00181],[50003918,8100,2,0.00197],[50003982,5350,2,0.001],[50004141,5650,1,0.00125],[50004186,7500,1,0.00198],[50004387,6600,2,0.00137],[50004667,6750,1,0.0004],[50004782,10600,2,0.00113],[50004944,14900,1,0.00033],[50005282,5300,2,0.00044],[50005534,9200,1,0.00099],[50005646,6900,2,0.00041],[50005814,8300,1,0.0017],[50005850,6400,1,2e-05],[50005984,6500,1,0.00125],[50006129,7000,1,0.00107],[50006174,6800,1,0.00168],[50006271,6600,1,0.00057]],"s3":[[74000145,2550,2,0.00126],[74000196,1700,2,0.00196],[74000208,4700,2,0.00079],[74000239,2800,1,0.00397],[74000536,3800,4,0.00143],[74000617,7600,3,0.01193],[74000716,1500,4,0.00393],[74000782,2600,1,0.00402],[74000853,2000,6,0.01218],[74000979,5300,2,0.00424],[74001010,2900,3,0.0062],[74001510,2500,6,0.00404],[74001527,6400,6,0.01231],[74001976,4000,2,0.01294],[74002292,2950,2,0.00392],[74002460,6700,4,0.00555],[74002571,5300,2,0.00154],[74002854,2550,4,0.00416],[74002961,2550,4,0.00098],[74003054,2100,2,0.01493],[74003064,2700,6,0.01231],[74003101,2300,2,0.00716],[74003172,2000,6,0.01009],[74003707,6500,6,0.0065],[74003760,3000,2,0.00567],[74003826,2000,1,0.00865],[74003956,2000,1,0.00054],[74004100,2400,4,0.00858]],"s4":[[73000525,2300,1,0.00044],[73000788,2100,2,0.00147],[73001944,3700,3,0.00115],[73002896,3200,1,0.00018],[73003194,2250,2,0.00288],[73004059,2100,2,0.00049],[73004148,2400,4,0.00355],[73005260,3550,1,0.00061]],"s5":[[71000271,3700,2,0.00138],[62001560,3550,1,0.00068],[72005041,5700,2,0.00093],[91001760,4600,1,0.00053],[93002141,2500,2,0.00056],[93004210,3600,1,0.00029],[94002065,3000,2,0.00158],[94004146,2600,2,0.00051],[94004370,3000,2,0.00126]]};
 
 
 // ===== 選択式(子ども向け): 最初に2〜3択だけ選び、残りは自動で最善手を再生する =====
@@ -1604,6 +1642,7 @@ label(s,a){const N=id=>QZ.nm(s,id),src=a.h!==undefined?(a.fs?s.myst:s.hand)[a.h]
   if(a.t==='setc')return n+'をセット';
   if(a.t==='spell'){if(a.mode==='steal')return n+':'+N(a.rel)+'をリリースして'+N(a.tgt)+'を奪う';
     if(a.mode==='pos')return n+':'+N(a.tgt)+'の表示形式を変える';
+    if(a.mode==='ss'||a.mode==='keep')return n+' → '+N(a.tgt)+(a.mode==='keep'?'(素材は呼ばない)':'');
     if(a.mode)return n+':'+a.mode.split('|')[0]+(src&&src.eff==='fusion'?'を融合召喚':'');
     return n+(a.tgt?' → '+N(a.tgt):'を発動')}
   return n},
@@ -1882,7 +1921,7 @@ function act(a){
 }
 const KEYS=['mode','rel','tgt','tgt2','opt'];
 const OPT={ban:'戦闘後に両方を除外する',keep:'除外しない'};
-const MODE={pos:'表示形式を変更',steal:'リリースしてコントロールを得る'};
+const MODE={pos:'表示形式を変更',steal:'リリースしてコントロールを得る',ss:'素材を特殊召喚する',keep:'素材は特殊召喚しない'};
 const curKey=sel=>KEYS.find(k=>!(k in sel.ch)&&sel.acts.some(a=>a[k]!==undefined));
 function choose(k,v){const c=G.sel.acts.filter(a=>a[k]===v);if(!c.length)return false;G.sel.acts=c;G.sel.ch[k]=v;if(!curKey(G.sel)&&c.length===1)act(c[0]);else render();return true}
 
@@ -2474,20 +2513,23 @@ addEventListener('hashchange',()=>{const c=SHARE_ON&&shCode();if(c)openShared(c)
 }
 </script>
 <script type="text/plain" id="wk">
-const TR={pierce:'貫通',twice:'2回攻撃',direct:'直接攻撃',wall:'戦闘で破壊されない',reflect:'戦闘ダメージ反射',fragile:'対象で破壊',flipup:'攻撃されると攻撃表示に',envoy:'除外 or 連続攻撃',cannon:'リリースで500',ddl:'戦闘後に除外',ox:'獣・獣戦士・鳥獣に貫通',bmg:'墓地のBM1体につき+300',token:'トークン',marsh:'裏側で攻撃されると攻撃側に1000',bsg:'裏側の時、対象にする魔法を無効',flip:'リバース'};
+const TR={pierce:'貫通',twice:'2回攻撃',direct:'直接攻撃',wall:'戦闘で破壊されない',reflect:'戦闘ダメージ反射',fragile:'対象で破壊',flipup:'攻撃されると攻撃表示に',envoy:'除外 or 連続攻撃',cannon:'リリースで500',ddl:'戦闘後に除外',ox:'獣・獣戦士・鳥獣に貫通',bmg:'墓地のBM1体につき+300',token:'トークン',marsh:'裏側で攻撃されると攻撃側に1000',bsg:'裏側の時、対象にする魔法を無効',flip:'リバース',lance:'聖槍:ほかの魔法・罠の効果を受けない',dress:'聖衣:効果の対象にならず、効果で破壊されない'};
 const EQN={mega:'巨大化',unite:'団結の力',mage:'魔導師の力',axe:'デーモンの斧',burial:'早すぎた埋葬'};
 // 状態の複製。同じ状態を何度も複製するので、文字列化した結果を覚えておく(探索では記録のキーにも使う)
 const CJ=new WeakMap();
 const jsonOf=s=>{let j=CJ.get(s);if(j===undefined){j=JSON.stringify(s);CJ.set(s,j)}return j};
 const clone=s=>JSON.parse(jsonOf(s));
 const has=(m,t)=>(m.traits||[]).includes(t);
-const mon=(m,owner)=>({...m,owner:m.owner||owner||'me',base:m.base??m.atk,traits:[...(m.traits||[])],bonus:0,att:0,eq:[],eqc:[]});
+const mon=(m,owner)=>({...m,owner:m.owner||owner||'me',base:m.base??m.atk,traits:[...(m.traits||[])],bonus:0,att:0,eq:[],eqc:[],...(m.mats&&!m.t0?{t0:[...(m.traits||[])]}:{})});
+// 禁じられた聖槍(ほかの魔法・罠の効果を受けない)・禁じられた聖衣(効果の対象にならず、効果で破壊されない)
+const tgS=m=>!has(m,'lance')&&!has(m,'dress'),tgM=m=>!has(m,'dress'),noKill=m=>has(m,'lance')||has(m,'dress');
 const faceUp=s=>s.mine.filter(x=>x.pos!=='set').length;
 const isMain=s=>s.phase==='main'||s.phase==='main2';
 const OXT=['獣','獣戦士','鳥獣'];
 function atkOf(m,s){
   if(!s||!m.eq)return m.atk+(m.bonus||0);
   let a=m.atk;
+  if(has(m,'lance'))return Math.max(0,a+m.bonus+(has(m,'bmg')?300*s.grave.filter(g=>g.name==='ブラック・マジシャン').length:0));
   if(m.eq.includes('mega'))a=s.my<s.lp?m.atk*2:s.my>s.lp?Math.floor(m.atk/2):m.atk;
   a+=m.bonus;
   if(has(m,'bmg'))a+=300*s.grave.filter(g=>g.name==='ブラック・マジシャン').length;
@@ -2509,7 +2551,7 @@ function fusionOpts(s,h){
   }
   return r;
 }
-const allIds=s=>[...s.opp.map((_,j)=>'o'+j),...s.mine.map((_,j)=>'m'+j)];
+const allIds=s=>[...s.opp.map((o,j)=>tgM(o)?'o'+j:null),...s.mine.map((m,j)=>tgM(m)?'m'+j:null)].filter(Boolean);
 function oppFlipOpts(s){
   const f=s.pend.k,all=allIds(s),r=[];
   if(!all.length)return[{t:'oflip'}];
@@ -2543,13 +2585,14 @@ function legal(s){
       return;
     }
     if(c.sub!=='quick'&&!main)return;
-    const e=c.eff,O=f=>s.opp.forEach((o,j)=>{if(!f||f(o))r.push({t:'spell',h,tgt:'o'+j})}),M=f=>s.mine.forEach((m,j)=>{if(m.pos!=='set'&&(!f||f(m)))r.push({t:'spell',h,tgt:'m'+j})});
+    const e=c.eff,O=(f,raw)=>s.opp.forEach((o,j)=>{if((!f||f(o))&&(raw||tgS(o)))r.push({t:'spell',h,tgt:'o'+j})}),M=f=>s.mine.forEach((m,j)=>{if(m.pos!=='set'&&tgS(m)&&(!f||f(m)))r.push({t:'spell',h,tgt:'m'+j})});
     const up=o=>o.pos!=='set';
-    if(e==='destroyMax'||e==='destroyMin'){const C2=s.opp.filter(up);if(!C2.length)return;const v=C2.map(o=>o[c.stat]);const x=e==='destroyMax'?Math.max(...v):Math.min(...v);O(o=>up(o)&&o[c.stat]===x)}
-    else if(e==='pump'||e==='shrink'||e==='chalice'){M();O(up)}
+    if(e==='destroyMax'||e==='destroyMin'){const C2=s.opp.filter(up);if(!C2.length)return;const v=C2.map(o=>o[c.stat]);const x=e==='destroyMax'?Math.max(...v):Math.min(...v);O(o=>up(o)&&o[c.stat]===x,1)}
+    else if(e==='pump'||e==='shrink'||e==='chalice'||e==='lance'||e==='dress'){M();O(up)}
+    else if(e==='defuse'){const st=(s.ost||[]).some(t=>t.w==='sum');s.mine.forEach((m,j)=>{if(m.mats&&tgS(m)){if(st){r.push({t:'spell',h,mode:'ss',tgt:'m'+j});r.push({t:'spell',h,mode:'keep',tgt:'m'+j})}else r.push({t:'spell',h,tgt:'m'+j})}})}
     else if(e==='equip'||e==='grant')M();
-    else if(e==='doubleType'){if(s.mine.some(m=>m.type===c.type))r.push({t:'spell',h})}
-    else if(e==='ec'){s.opp.forEach((o,j)=>{if(!up(o))return;r.push({t:'spell',h,mode:'pos',tgt:'o'+j});s.mine.forEach((_,k)=>r.push({t:'spell',h,mode:'steal',rel:'m'+k,tgt:'o'+j}))})}
+    else if(e==='doubleType'){if(s.mine.some(m=>m.type===c.type&&!has(m,'lance')))r.push({t:'spell',h})}
+    else if(e==='ec'){s.opp.forEach((o,j)=>{if(!up(o)||!tgS(o))return;r.push({t:'spell',h,mode:'pos',tgt:'o'+j});s.mine.forEach((_,k)=>r.push({t:'spell',h,mode:'steal',rel:'m'+k,tgt:'o'+j}))})}
     else if(e==='reborn'){if(canSum)s.grave.forEach((_,j)=>r.push({t:'spell',h,tgt:'g'+j}))}
     else if(e==='burial'){if(canSum&&s.my>800)s.grave.forEach((g,j)=>{if(g.owner==='me')r.push({t:'spell',h,tgt:'g'+j})})}
     else if(e==='moon')O(up);
@@ -2577,7 +2620,7 @@ function legal(s){
   s.mine.forEach((m,a)=>{
     if(m.pos==='set')return;
     if(main&&has(m,'cannon'))s.mine.forEach((_,j)=>r.push({t:'eff',a,kind:'cannon',rel:'m'+j}));
-    if(s.phase==='main'&&has(m,'envoy')&&!m.used)s.opp.forEach((_,j)=>r.push({t:'eff',a,kind:'envoy',tgt:'o'+j}));
+    if(s.phase==='main'&&has(m,'envoy')&&!m.used)s.opp.forEach((o,j)=>{if(tgM(o))r.push({t:'eff',a,kind:'envoy',tgt:'o'+j})});
   });
   if(s.phase==='battle'){
     const pend=s.mine.find(m=>m.pend);
@@ -2641,23 +2684,32 @@ function apply0(s0,act){
     const P=x=>L(c.name+':'+x);
     if(c.sub!=='equip'&&e!=='burial')s.sg.push(c);
     if(k==='o'&&has(T,'bsg')&&T.pos==='set'){if(c.sub==='equip')s.sg.push(c);P('裏側の '+T.name+' に発動を無効にされた');return s}
+    if((e==='destroyMax'||e==='destroyMin'||e==='hammer')&&noKill(T)){P(T.name+' は効果では破壊されない');return s}
     if(e==='destroyMax'||e==='destroyMin'){killOpp(T);P(T.name+' を破壊');return s}
     if(e==='hammer'){if(k==='o')killOpp(T);else killMine(T);P(T.name+' を破壊');return s}
-    if(e==='raigeki'){[...s.opp].forEach(killOpp);P('相手フィールドのモンスターをすべて破壊');return s}
+    if(e==='raigeki'){const D=s.opp.filter(o=>!noKill(o));D.forEach(killOpp);P(s.opp.length?'相手フィールドのモンスターを破壊('+s.opp.map(o=>o.name).join('と')+' は破壊されない)':'相手フィールドのモンスターをすべて破壊');return s}
     if(k==='o'&&has(T,'fragile')){killOpp(T);P(T.name+' は効果の対象になったので破壊された');return s}
     if(e==='pump'){T.bonus=(T.bonus||0)+c.n;if(k==='o')T.atk+=c.n;P(T.name+' の攻撃力 +'+c.n+'('+(k==='m'?atkOf(T,s):T.atk)+')')}
     if(e==='shrink'){const d=Math.floor(T.base/2);if(k==='o')T.atk-=d;else T.bonus-=d;P(T.name+' の元々の攻撃力を半分に('+(k==='m'?atkOf(T,s):T.atk)+')')}
     if(e==='chalice'){T.traits=T.traits.filter(t=>t==='token');T.bonus=(T.bonus||0)+400;if(k==='o')T.atk+=400;T.negated=1;P(T.name+' の攻撃力 +400、効果を無効化('+(k==='m'?atkOf(T,s):T.atk)+')')}
     if(e==='equip'){T.eq.push(c.q);T.eqc.push(c);P(T.name+' に装備('+atkOf(T,s)+')')}
     if(e==='grant'){T.traits.push(c.trait);T.gp=1;T.eq.push('meteor');T.eqc.push(c);P(T.name+' に装備して「'+TR[c.trait]+'」')}
-    if(e==='doubleType'){s.mine.filter(m=>m.type===c.type&&m.pos!=='set').forEach(m=>{m.bonus+=atkOf(m,s)});P(c.type+'族の攻撃力が倍に')}
+    if(e==='lance'){T.traits.push('lance');if(k==='o')T.atk=Math.max(0,T.base-800);else T.bonus=(T.bonus0||0)-800;P(T.name+' の攻撃力 −800、ほかの魔法・罠の効果を受けない('+(k==='m'?atkOf(T,s):T.atk)+')')}
+    if(e==='dress'){T.traits.push('dress');if(k==='o')T.atk=Math.max(0,T.atk-600);else T.bonus-=600;P(T.name+' の攻撃力 −600、効果の対象にならず効果では破壊されない('+(k==='m'?atkOf(T,s):T.atk)+')')}
+    if(e==='defuse'){s.mine.splice(s.mine.indexOf(T),1);leave(T);s.extra.push({mats:T.mats,name:T.name,atk:T.base,def:T.def,type:T.type,traits:T.t0||T.traits,text:T.text});
+      const G=[],pool=s.grave.map((g,i)=>[g,i]).filter(([g])=>g.owner==='me');for(const n of T.mats){const i=pool.findIndex(([g])=>g.name===n);if(i<0){G.length=0;break}G.push(pool.splice(i,1)[0])}
+      const ok=G.length===T.mats.length&&act.mode!=='keep'&&!s.noSum&&s.mine.length+G.length<=5;
+      if(!ok){P(T.name+' をエクストラデッキに戻した'+(act.mode==='keep'?'(素材は特殊召喚しない)':G.length?'':'(墓地に素材がそろっていない)'));return s}
+      G.map(x=>x[1]).sort((a,b)=>b-a).forEach(i=>s.grave.splice(i,1));G.forEach(([g])=>sum(mon({...g,owner:'me'})));
+      P(T.name+' をエクストラデッキに戻し、墓地の '+G.map(([g])=>g.name).join('と')+' を特殊召喚');return s}
+    if(e==='doubleType'){s.mine.filter(m=>m.type===c.type&&m.pos!=='set'&&!has(m,'lance')).forEach(m=>{m.bonus+=atkOf(m,s)});P(c.type+'族の攻撃力が倍に')}
     if(e==='ec'&&act.mode==='pos'){T.pos=T.pos==='atk'?'def':'atk';P(T.name+' を'+(T.pos==='atk'?'攻撃':'守備')+'表示に')}
     if(e==='ec'&&act.mode==='steal'){const R=s.mine[ix(act.rel)];killMine(R);s.opp.splice(s.opp.indexOf(T),1);s.mine.push(mon(T,'opp'));P(R.name+' をリリースし '+T.name+' のコントロールを得た'+(T.pos==='def'?'(守備表示のまま)':''))}
     if(e==='reborn'){const g=s.grave.splice(ix(act.tgt),1)[0];sum(mon({...g,owner:'me'}));P(g.name+' を墓地から特殊召喚(攻撃力 '+g.atk+')')}
     if(e==='burial'){const g=s.grave.splice(ix(act.tgt),1)[0];s.my-=800;const m=mon(g,'me');m.eq.push('burial');m.eqc.push(c);sum(m);P('800LP払い('+'自分LP '+s.my+')、'+g.name+' を特殊召喚して装備')}
     if(e==='moon'){T.pos='set';T.posChanged=1;P(T.name+' を裏側守備表示に')}
     if(e==='crush'){killOpp(T);P(T.name+' を破壊')}
-    if(e==='blackhole'){[...s.mine].forEach(killMine);[...s.opp].forEach(killOpp);P('フィールドのモンスターをすべて破壊')}
+    if(e==='blackhole'){s.mine.filter(m=>!noKill(m)).forEach(killMine);s.opp.filter(o=>!noKill(o)).forEach(killOpp);P('フィールドのモンスターをすべて破壊'+([...s.mine,...s.opp].length?'('+[...s.mine,...s.opp].map(x=>x.name).join('と')+' は破壊されない)':''))}
     if(e==='burn')dmg(c.n,c.name);
     if(e==='mst'){const x=s.ost.splice(ix(act.tgt),1)[0];P('相手の伏せカード「'+x.name+'」を破壊')}
     if(e==='hfd'){P('相手の伏せカード「'+s.ost.map(x=>x.name).join('」「')+'」をすべて破壊');s.ost=[]}
@@ -2719,7 +2771,12 @@ function sumHit(c,s,ids){
 }
 function trapOK(c,s,p){
   if(p.w==='neg')return c.tr==='decree';
-  if(p.w==='atk')return c.w==='atk';
+  if(p.w==='atk'){if(c.w!=='atk')return false;const m=s.mine[p.act.a];
+    // 効果を受けない/対象にならない/破壊されない攻撃モンスターには、効かない罠は発動しない
+    if(m&&has(m,'lance')&&(c.tr==='armor'||c.tr==='dimp'||c.tr==='cyl'))return false;
+    if(m&&has(m,'dress')&&(c.tr==='armor'||c.tr==='dimp'||c.tr==='cyl'))return false;
+    if(c.tr==='mirror'&&!s.mine.some(x=>isAtkPos(x)&&!noKill(x)))return false;
+    return true}
   if(p.w==='sum')return c.w==='sum'&&!!sumHit(c,s,p.ids);
   return false;
 }
@@ -2754,8 +2811,11 @@ function trapRes(s0,act){
     s.anySum=true;toGrave({...cd,owner:'me'});L(cd.name+' の召喚を無効にされ、破壊された');return s;
   }
   if(p.w==='atk'){
-    const m=s.mine[p.act.a];m.att++;s.mine.forEach(x=>x.pend=false);
-    if(c.tr==='mirror'){const D=s.mine.filter(isAtkPos);D.forEach(kill);L(D.map(x=>x.name).join('と')+' を破壊')}
+    const m=s.mine[p.act.a];
+    if(c.tr==='mirror'){const D=s.mine.filter(x=>isAtkPos(x)&&!noKill(x));D.forEach(kill);L(D.map(x=>x.name).join('と')+' を破壊');
+      // 攻撃モンスターが残ったら、攻撃はそのまま続く
+      if(s.mine.includes(m)){L(m.name+' は破壊されない');return apply(s,{...p.act,a:s.mine.indexOf(m),pa:1})}}
+    m.att++;s.mine.forEach(x=>x.pend=false);
     if(c.tr==='armor'){kill(m);L(m.name+' を破壊')}
     if(c.tr==='dimp'){out(m);L(m.name+' を除外')}
     if(c.tr==='cyl'){const n=atkOf(m,s);s.my=Math.max(0,s.my-n);L(m.name+' の攻撃は無効 → 自分が '+n+' ダメージ(自分LP '+s.my+')')}
@@ -2763,7 +2823,7 @@ function trapRes(s0,act){
     return s;
   }
   if(p.w==='sum'){
-    if(c.tr==='torrent'){const D=[...s.mine,...s.opp];D.forEach(kill);L('フィールドのモンスターをすべて破壊');return s}
+    if(c.tr==='torrent'){const D=[...s.mine,...s.opp].filter(x=>!noKill(x));D.forEach(kill);L('フィールドのモンスターをすべて破壊');return s}
     const m=s.mine[sumHit(c,s,p.ids).i];
     if(c.tr==='hole'){kill(m);L(m.name+' を破壊')}
     if(c.tr==='pit'){out(m);L(m.name+' を破壊して除外')}
@@ -2795,7 +2855,7 @@ function lean(x){return JSON.parse(JSON.stringify(x,(k,v)=>k==='text'?undefined:
 
 // ---- ダメージステップ ----
 // 使えるのは攻撃力・守備力を変える速攻魔法だけ(突進・収縮・禁じられた聖杯・リミッター解除)
-const DSE=new Set(['pump','shrink','chalice','doubleType']);
+const DSE=new Set(['pump','shrink','chalice','doubleType','lance','dress']);
 function dstepOpts(s){
   const t={...s,dstep:null,phase:'battle',myst:[]},r=[{t:'dmg'}];
   legal(t).forEach(a=>{if(a.t==='spell'&&!a.fs&&DSE.has(s.hand[a.h].eff))r.push(a)});
@@ -2887,6 +2947,13 @@ MST:{kind:'spell',sub:'quick',eff:'mst',name:'サイクロン',text:'速攻魔�
 HFD:{kind:'spell',sub:'normal',eff:'hfd',name:'ハーピィの羽根帚',text:'相手フィールドの魔法・罠カードをすべて破壊する。'},
 });
 
+// 速攻魔法の追加(TJ 2026-12-04、バーンカードの代わり)
+Object.assign(C,{
+DEFUSE:{kind:'spell',sub:'quick',eff:'defuse',name:'融合解除',text:'速攻魔法。フィールドの融合モンスター1体を対象として発動できる。その融合モンスターを持ち主のEXデッキに戻す。その後、融合召喚に使った融合素材モンスター一組が自分の墓地に揃っていれば、その一組を自分フィールドに特殊召喚できる。(最初から場にいる融合モンスターは、墓地の同名モンスターを素材にしたものとする)'},
+LANCE:{kind:'spell',sub:'quick',eff:'lance',name:'禁じられた聖槍',text:'速攻魔法。フィールドの表側表示モンスター1体を対象として発動できる。そのモンスターはターン終了時まで、攻撃力が800ダウンし、このカード以外の魔法・罠カードの効果を受けない。'},
+DRESS:{kind:'spell',sub:'quick',eff:'dress',name:'禁じられた聖衣',text:'速攻魔法。フィールドの表側表示モンスター1体を対象として発動できる。ターン終了時までそのモンスターは、攻撃力が600ダウンし、効果の対象にならず、効果では破壊されない。'},
+});
+
 const GEN={
 rng(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}},
 OPP:['MSHIELD','GSOS','VORSE','MCHASER','BEWD','BM','HARPY','MARSH','REAPER','BSG','SKULL','WOLF','ELF','CD','AMAZ','GOBLIN','MITE','PENGUIN','HANE'],
@@ -2894,15 +2961,20 @@ MINE:['MCHASER','VORSE','GSOS','BM','WOLF','ELF','AMAZ','LEG','CD','CTD','BEWD',
 HANDM:['MCHASER','VORSE','MSHIELD','WOLF','ELF','AMAZ','LEG','SKULL','CD','GOBLIN','OX','CANNON','DDL'],
 SPELLS:['HINOTAMA','HAMMER','RAIGEKI','TOSSHIN','SHRINK','LIMIT','FISSURE','SMASH','MEGA','UNITE','MAGE','AXE','METEOR','EC','REBORN','FUSION','CHALICE','MOON','BURIAL','BHOLE','CRUSH','OOKAZI','GOAT'],
 GRAVE:['BM','CD','BEWD','SKULL','WOLF'],
+// 盤面の作り方の版。作り置き(BANK)の行は5番目の値が版(無ければ1)。版1はバーンカード入り、版2(TJ 2026-12-04)は
+// バーンカードの代わりに 融合解除・禁じられた聖槍・禁じられた聖衣 を入れる。版を分けて、作り置きのシードが同じ盤面のままになるようにする
+V:2,
+SPELLS2:['LANCE','HAMMER','RAIGEKI','TOSSHIN','SHRINK','LIMIT','FISSURE','SMASH','MEGA','UNITE','MAGE','AXE','METEOR','EC','REBORN','FUSION','CHALICE','MOON','BURIAL','BHOLE','CRUSH','DRESS','GOAT','DEFUSE'],
 // 召喚に反応する罠は「召喚しない」だけで避けられることが多いので出にくくする
 TRAPS:['MIRROR','ARMOR','CYL','DIMP','NEGATK','MIRROR','ARMOR','CYL','DIMP','NEGATK','DECREE','DECREE','HOLE','PIT','TORRENT'],
-candidate(r,mode){
-  if(mode==='set')return GEN.candSet(r);
+candidate(r,mode,v=GEN.V){
+  if(mode==='set')return GEN.candSet(r,v);
+  const SP=v>=2?GEN.SPELLS2:GEN.SPELLS;
   const pick=a=>a[Math.floor(r()*a.length)],int=(a,b)=>a+Math.floor(r()*(b-a+1));
   const opp=[];for(let i=int(1,3);i--;){const k=pick(GEN.OPP);const w=k==='MARSH'||k==='REAPER'||k==='BSG'||k==='MSHIELD'||k==='GSOS'||!!C[k].flip;const x=r();opp.push({...C[k],pos:C[k].flip?(x<.85?'set':'atk'):w?(x<.45?'def':x<.85?'set':'atk'):(x<.15?'def':x<.3?'set':'atk')})} // リバースモンスターは表側守備で置かない(TJ 2026-12-04)
   const mine=[];for(let i=int(0,3);i--;){const m={...C[pick(GEN.MINE)]};const x=r();if(m.flip)m.pos='set';else if(x<.15)m.pos='def';else if(x<.22)m.pos='set';mine.push(m)}
   const hand=[];const used=new Set();
-  for(let i=int(2,4);i--;){const s=pick(GEN.SPELLS);if(used.has(s))continue;used.add(s);hand.push({...C[s]})}
+  for(let i=int(2,4);i--;){const s=pick(SP);if(used.has(s))continue;used.add(s);hand.push({...C[s]})}
   if(r()<.4){const k=pick(GEN.HANDM);const m={...C[k],kind:'monster'};if(k==='SKULL'||k==='MSHIELD')m.tribute=1;if(k==='CD'){m.ss='cyber';m.tribute=1}hand.push(m)}
   if(used.has('MEGA')&&(used.has('LIMIT')||used.has('SHRINK')))return null;
   let extra=[];
@@ -2911,13 +2983,16 @@ candidate(r,mode){
     else{extra=[{...C.BEUD}];mine.push({...C.BEWD});hand.push({...C.BEWD,kind:'monster',tribute:2})}
     if(mine.length>5)return null;
   }
+  // 融合解除: 融合で出すか、最初から場にいるサイバー・ツイン・ドラゴン(素材のサイバー・ドラゴン2体は墓地)
+  const dfg=used.has('DEFUSE')&&!used.has('FUSION')?(mine.push({...C.CTD}),[{...C.CD,owner:'me'},{...C.CD,owner:'me'}]):[];
+  if(mine.length>5)return null;
   if(mine.some(m=>m.name==='ブラック・マジシャン・ガール')&&r()<.6)opp.push({...C.BM,pos:r()<.5?'atk':'def'});
   if(used.has('LIMIT')&&![...mine,...hand].some(m=>m.type==='機械'))return null;
   if(!mine.length&&!hand.some(c=>c.kind==='monster'))return null;
-  const grave=used.has('REBORN')||used.has('BURIAL')?[{...C[pick(GEN.GRAVE)],owner:used.has('BURIAL')||r()<.5?'me':'opp'}]:[];
+  const grave=[...(used.has('REBORN')||used.has('BURIAL')?[{...C[pick(GEN.GRAVE)],owner:used.has('BURIAL')||r()<.5?'me':'opp'}]:[]),...dfg];
   if(opp.length>5)return null;
   const my=pick([2000,3000,4000,5000,6000,7000,8000]);
-  const sgrave=mine.some(m=>m.flip==='holy')&&r()<.7?[{...C[pick(GEN.SPELLS.filter(x=>!used.has(x)&&x!=='MEGA'&&x!=='FUSION'))]}]:[];
+  const sgrave=mine.some(m=>m.flip==='holy')&&r()<.7?[{...C[pick(SP.filter(x=>!used.has(x)&&x!=='MEGA'&&x!=='FUSION'))]}]:[];
   const res={my,opp,mine,grave,hand,extra,sgrave};
   if(mode==='set'){
     // 伏せありモード: 正体の分かっている罠を1〜2枚。ときどき伏せを割る魔法を手札に
@@ -2930,7 +3005,8 @@ candidate(r,mode){
 // 伏せありモードの盤面(TJ 2026-12-04「盤面の作り方に問題があるのでは」)。
 // 先に相手の伏せを決め、それを越える手段(ダメージステップの速攻魔法、囮の魔法、召喚の手段、サイクロン)を手札に入れる。
 // 攻撃反応の罠が効くように、自分の攻撃役は2〜3体、相手の壁は少なめにする
-candSet(r){
+candSet(r,v=GEN.V){
+  const SP=v>=2?GEN.SPELLS2:GEN.SPELLS,v2=v>=2;
   const pick=a=>a[Math.floor(r()*a.length)],int=(a,b)=>a+Math.floor(r()*(b-a+1));
   const ATK=['MIRROR','ARMOR','CYL','DIMP','NEGATK'],SUM=['HOLE','PIT','TORRENT'];
   const ost=[];const k1=r()<.6?pick(ATK):r()<.6?'DECREE':pick(SUM);ost.push({...C[k1]});
@@ -2940,15 +3016,16 @@ candSet(r){
   const ATTK=['MCHASER','VORSE','GSOS','BM','WOLF','ELF','AMAZ','LEG','CD','SKULL','HARPY','GOBLIN','BMG','OX','CANNON','DDL','BEWD'];
   const mine=[];for(let i=atkT?2:int(1,2);i--;)mine.push({...C[pick(ATTK)]});
   const hand=[],used=new Set(),add=k=>{if(used.has(k)||hand.length>=4)return;used.add(k);hand.push({...C[k]})};
-  if(atkT){add(pick(['TOSSHIN','TOSSHIN','SHRINK','CHALICE','LIMIT']));if(r()<.5)add(pick(['TOSSHIN','SHRINK','LIMIT','EC','MOON']))}
-  if(dec){add(pick(['HINOTAMA','OOKAZI']));add(pick(['OOKAZI','TOSSHIN','AXE','UNITE','MEGA','EC']))}
+  if(atkT){add(pick(v2?['TOSSHIN','TOSSHIN','SHRINK','CHALICE','LIMIT','LANCE','DRESS']:['TOSSHIN','TOSSHIN','SHRINK','CHALICE','LIMIT']));if(r()<.5)add(pick(['TOSSHIN','SHRINK','LIMIT','EC','MOON']))}
+  if(dec){if(v2){add(pick(['LANCE','DRESS','MOON','FISSURE']));add(pick(['DRESS','TOSSHIN','AXE','UNITE','MEGA','EC']))}else{add(pick(['HINOTAMA','OOKAZI']));add(pick(['OOKAZI','TOSSHIN','AXE','UNITE','MEGA','EC']))}}
   if(sumT){if(r()<.5)add('REBORN');else{const k=pick(GEN.HANDM);const m={...C[k],kind:'monster'};if(k==='SKULL'||k==='MSHIELD')m.tribute=1;if(k==='CD'){m.ss='cyber';m.tribute=1}hand.push(m)}}
-  for(let i=1;i--;)add(pick(GEN.SPELLS.filter(x=>x!=='FUSION'&&x!=='GOAT')));
+  for(let i=1;i--;)add(pick(SP.filter(x=>x!=='FUSION'&&x!=='GOAT')));
   if(r()<.4)add('MST');
   if(used.has('MEGA')&&(used.has('LIMIT')||used.has('SHRINK')))return null;
   if(used.has('LIMIT')&&!mine.some(m=>m.type==='機械'))mine.push({...C[pick(['CD','MCHASER','CANNON'])]});
   if(mine.length>5||hand.length<3)return null;
-  const grave=used.has('REBORN')?[{...C[pick(GEN.GRAVE)],owner:r()<.5?'me':'opp'}]:[];
+  if(used.has('DEFUSE')){mine.push({...C.CTD});if(mine.length>5)return null}
+  const grave=[...(used.has('REBORN')?[{...C[pick(GEN.GRAVE)],owner:r()<.5?'me':'opp'}]:[]),...(used.has('DEFUSE')?[{...C.CD,owner:'me'},{...C.CD,owner:'me'}]:[])];
   const my=pick(ost.some(c=>c.tr==='cyl')?[2000,2500,3000,4000]:[3000,4000,6000,8000]);
   return{my,opp,mine,grave,hand,extra:[],sgrave:[],ost};
 },
@@ -3000,7 +3077,7 @@ ev(p,lvl,mode){
 // 作り置きの問題(GEN.BANK: [seed, LP, 正解の筋の数, 偶然解ける割合])から盤面を組み立て直す。
 // 重い数え上げを省くので1秒かからない。カードや生成の仕組みが変わって成り立たなくなったものは null(とばす)
 fromBank(b,lvl,mode){try{
-  const[seed,L,plans,ratio]=b;const p=GEN.candidate(GEN.rng(seed),mode);if(!p)return null;
+  const[seed,L,plans,ratio,ver]=b;const p=GEN.candidate(GEN.rng(seed),mode,ver||1);if(!p)return null;
   const q={...p,lp:L};
   const best=GEN.sv(q);if(best.d<L)return null;
   let x=init(q);const used=new Set();best.path.forEach(a=>{if(a.h!==undefined)used.add((a.fs?x.myst:x.hand)[a.h].name);x=apply(x,a)});
@@ -3029,7 +3106,7 @@ GEN.explain=function(q,max=6,s0,path){
   return out;
 };
 // 作り置き(bank.py が書き換える。キーは問題の列: 3/4/5=通常、s3/s4/s5=伏せあり)
-GEN.BANK={"5":[[50000074,5600,2,0.00106],[50000214,6400,2,0.00132],[50000451,5500,1,0.00064],[50000510,13300,2,0.00102],[50000708,13000,2,0.00094],[50000719,6000,2,0.00103],[50000860,6350,1,0.00134],[50000870,5800,2,0.00068],[50001143,13700,2,0.00046],[50001425,14200,1,0.00037],[50003129,12700,1,0.00095],[50003137,9600,1,0.00129],[50003216,19300,1,0.00059],[50003480,15000,2,0.00169],[50003514,5200,2,0.00038],[50003678,5300,2,0.0016],[50003908,5200,1,0.00181],[50003918,8100,2,0.00197],[50003982,5350,2,0.001],[50004141,5650,1,0.00125],[50004186,7500,1,0.00198],[50004387,6600,2,0.00137],[50004667,6750,1,0.0004],[50004782,10600,2,0.00113],[50004944,14900,1,0.00033],[50005282,5300,2,0.00044],[50005534,9200,1,0.00099],[50005646,6900,2,0.00041],[50005814,8300,1,0.0017],[50005850,6400,1,2e-05],[50005984,6500,1,0.00125],[50006129,7000,1,0.00107],[50006174,6800,1,0.00168],[50006271,6600,1,0.00057]],"s3":[[74000145,2550,2,0.00126],[74000196,1700,2,0.00196],[74000208,4700,2,0.00079],[74000239,2800,1,0.00397],[74000536,3800,4,0.00143],[74000617,7600,3,0.01193],[74000716,1500,4,0.00393],[74000782,2600,1,0.00402],[74000853,2000,6,0.01218],[74000979,5300,2,0.00424],[74001010,2900,3,0.0062],[74001510,2500,6,0.00404],[74001527,6400,6,0.01231],[74001976,4000,2,0.01294],[74002292,2950,2,0.00392],[74002460,6700,4,0.00555],[74002571,5300,2,0.00154],[74002854,2550,4,0.00416],[74002961,2550,4,0.00098],[74003054,2100,2,0.01493],[74003064,2700,6,0.01231],[74003101,2300,2,0.00716],[74003172,2000,6,0.01009],[74003707,6500,6,0.0065],[74003760,3000,2,0.00567],[74003826,2000,1,0.00865],[74003956,2000,1,0.00054],[74004100,2400,4,0.00858]],"s4":[[73000525,2300,1,0.00044],[73000788,2100,2,0.00147],[73001944,3700,3,0.00115],[73002896,3200,1,0.00018],[73003194,2250,2,0.00288],[73004059,2100,2,0.00049],[73004148,2400,4,0.00355],[73005260,3550,1,0.00061]],"s5":[[71000271,3700,2,0.00138],[62001560,3550,1,0.00068],[72005041,5700,2,0.00093],[91001760,4600,1,0.00053]]};
+GEN.BANK={"5":[[50000074,5600,2,0.00106],[50000214,6400,2,0.00132],[50000451,5500,1,0.00064],[50000510,13300,2,0.00102],[50000708,13000,2,0.00094],[50000719,6000,2,0.00103],[50000860,6350,1,0.00134],[50000870,5800,2,0.00068],[50001143,13700,2,0.00046],[50001425,14200,1,0.00037],[50003129,12700,1,0.00095],[50003137,9600,1,0.00129],[50003216,19300,1,0.00059],[50003480,15000,2,0.00169],[50003514,5200,2,0.00038],[50003678,5300,2,0.0016],[50003908,5200,1,0.00181],[50003918,8100,2,0.00197],[50003982,5350,2,0.001],[50004141,5650,1,0.00125],[50004186,7500,1,0.00198],[50004387,6600,2,0.00137],[50004667,6750,1,0.0004],[50004782,10600,2,0.00113],[50004944,14900,1,0.00033],[50005282,5300,2,0.00044],[50005534,9200,1,0.00099],[50005646,6900,2,0.00041],[50005814,8300,1,0.0017],[50005850,6400,1,2e-05],[50005984,6500,1,0.00125],[50006129,7000,1,0.00107],[50006174,6800,1,0.00168],[50006271,6600,1,0.00057]],"s3":[[74000145,2550,2,0.00126],[74000196,1700,2,0.00196],[74000208,4700,2,0.00079],[74000239,2800,1,0.00397],[74000536,3800,4,0.00143],[74000617,7600,3,0.01193],[74000716,1500,4,0.00393],[74000782,2600,1,0.00402],[74000853,2000,6,0.01218],[74000979,5300,2,0.00424],[74001010,2900,3,0.0062],[74001510,2500,6,0.00404],[74001527,6400,6,0.01231],[74001976,4000,2,0.01294],[74002292,2950,2,0.00392],[74002460,6700,4,0.00555],[74002571,5300,2,0.00154],[74002854,2550,4,0.00416],[74002961,2550,4,0.00098],[74003054,2100,2,0.01493],[74003064,2700,6,0.01231],[74003101,2300,2,0.00716],[74003172,2000,6,0.01009],[74003707,6500,6,0.0065],[74003760,3000,2,0.00567],[74003826,2000,1,0.00865],[74003956,2000,1,0.00054],[74004100,2400,4,0.00858]],"s4":[[73000525,2300,1,0.00044],[73000788,2100,2,0.00147],[73001944,3700,3,0.00115],[73002896,3200,1,0.00018],[73003194,2250,2,0.00288],[73004059,2100,2,0.00049],[73004148,2400,4,0.00355],[73005260,3550,1,0.00061]],"s5":[[71000271,3700,2,0.00138],[62001560,3550,1,0.00068],[72005041,5700,2,0.00093],[91001760,4600,1,0.00053],[93002141,2500,2,0.00056],[93004210,3600,1,0.00029],[94002065,3000,2,0.00158],[94004146,2600,2,0.00051],[94004370,3000,2,0.00126]]};
 
 
 onmessage=e=>{const{lvl,seed,mode,bank}=e.data;for(const b of bank||[]){const r=GEN.fromBank(b,lvl,mode);if(r){postMessage({done:r,seed:b[0],lvl,mode,job:seed});return}}let n=0;for(;;){const s=seed+n++;const p=GEN.candidate(GEN.rng(s),mode);if(!p)continue;postMessage({prog:n});const r=GEN.evaluate(p,lvl,mode);if(r){postMessage({done:r,seed:s,lvl,mode,job:seed});return}}};
