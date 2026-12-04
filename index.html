@@ -1566,7 +1566,7 @@ fromBank(b,lvl,mode){try{
 // 相手の伏せの判断がある所ごとに、選ばれなかった返し方を試し、その先の最善の手順をソルバーで書き出す
 GEN.explain=function(q,max=6){
   const best=GEN.sv(q);let s=init(q);const out=[];
-  const keep=l=>!/を破壊$|は戦闘では破壊されない$|攻撃表示になった$/.test(l);
+  const keep=l=>!/^[^:]*(を破壊|は戦闘では破壊されない|攻撃表示になった)$/.test(l);
   const when=p=>{const a=p.act;if(p.w==='atk')return s.mine[a.a].name+' の攻撃宣言時';if(p.w==='sum')return '召喚した時';
     if(a.t==='flip')return s.mine[a.a].name+' の反転召喚時';const c=(a.fs?s.myst:s.hand)[a.h];return c?c.name+(c.kind==='monster'?' の召喚時':' の発動時'):'発動時'};
   for(const a of best.path){
@@ -1652,7 +1652,11 @@ make(p){
 // 問題の場面(正解手順を step 手目の直前まで進めた盤面)。説明文つきの盤面に手順を当て直す
 // 解説(TJ 2026-12-04「解説も出ない」): 正解の手順、ほかの選択肢がなぜ届かないか、伏せありなら相手の別の返し方。重いので押した時に計算
 explain(){const q=QZ.q,p=G.cur;if(q._ex)return q._ex;const L='ABC',ex={wrong:[],br:[],steps:null};
-  try{let x=init(p);for(const a of q.path)x=apply(x,a);if(x.lp<=0)ex.steps=x.log.filter(l=>!/を破壊$|は戦闘では破壊されない$|攻撃表示になった$/.test(l))}catch(e){}
+  // 手順は、問題の場面まで進めてから正解の選択肢を打ち、相手の最善の返しとこちらの最善の続きを流したもの(再生と同じ流れ)
+  try{let x=init(p);for(const a of q.path.slice(0,q.step))x=apply(x,a);x=apply(x,q.opts.find(o=>o.ok).a);
+    const fin=()=>{for(let k=0;x.pend&&k<8;k++)x=apply(x,worstOpp(x))};fin();
+    for(let k=0;k<40&&x.lp>0&&legal(x).length;k++){const b=solve(lean(x),new Map(),QZ.CAP).path[0];if(!b)break;x=apply(x,b);fin()}
+    if(x.lp<=0)ex.steps=x.log.filter(l=>!/^[^:]*(を破壊|は戦闘では破壊されない|攻撃表示になった)$/.test(l))}catch(e){}
   q.opts.forEach((o,i)=>{if(o.ok)return;try{let n=apply(QZ.scene(p,q),o.a);for(let k=0;n.pend&&k<8;k++)n=apply(n,worstOpp(n));
     const why=n.my<=0?'自分のLPが0になってしまう':'その後どう動いても、相手のLPが '+Math.max(0,n.lp-(n.my>0?GEN.sv(n).d:0))+' 残る';ex.wrong.push(L[i]+' '+o.label+':'+why)}catch(e){}});
   if(p.ost&&p.ost.length)try{ex.br=GEN.explain(p)}catch(e){}
@@ -2272,7 +2276,7 @@ function ensureGen(){
   setTimeout(step,30);
 }
 function mkPuzzle(e,seed,lv){
-  const steps=e.sol.filter(l=>!/を破壊$|は戦闘では破壊されない$|攻撃表示になった$/.test(l));
+  const steps=e.sol.filter(l=>!/^[^:]*(を破壊|は戦闘では破壊されない|攻撃表示になった)$/.test(l));
   return{...e,seed,lv,gen:1,id:`g${seed}-${lv}${e.mode==='set'?'s':''}`,title:`生成問題 ${seed}`,lead:`ソルバーが確かめた、ちょうど0にできる盤面。正解の筋は${e.plans}通り。`,
     sol:steps,why:`手順はソルバーが見つけた一例(攻撃の順番を入れ替えても成立する場合があります)。`+(e.unused.length?`使わないカード:${e.unused.join('、')}。`:'手札はすべて使います。')+`ランダムに並べた手順のうち、削り切れるのは約${(e.ratio*100).toFixed(2)}%。`+(e.mode==='set'&&e.ost?`伏せカード(${e.ost.map(c=>c.name).join('、')})がなければ最大${e.free}まで削れる盤面。相手は一番困るタイミングで発動してくるので、発動させない・発動されても届く順番を選ぶ必要がある。`:'')};
 }
@@ -3004,7 +3008,7 @@ fromBank(b,lvl,mode){try{
 // 相手の伏せの判断がある所ごとに、選ばれなかった返し方を試し、その先の最善の手順をソルバーで書き出す
 GEN.explain=function(q,max=6){
   const best=GEN.sv(q);let s=init(q);const out=[];
-  const keep=l=>!/を破壊$|は戦闘では破壊されない$|攻撃表示になった$/.test(l);
+  const keep=l=>!/^[^:]*(を破壊|は戦闘では破壊されない|攻撃表示になった)$/.test(l);
   const when=p=>{const a=p.act;if(p.w==='atk')return s.mine[a.a].name+' の攻撃宣言時';if(p.w==='sum')return '召喚した時';
     if(a.t==='flip')return s.mine[a.a].name+' の反転召喚時';const c=(a.fs?s.myst:s.hand)[a.h];return c?c.name+(c.kind==='monster'?' の召喚時':' の発動時'):'発動時'};
   for(const a of best.path){
