@@ -132,8 +132,14 @@ header.top .logo-tag{font-size:6.5px;letter-spacing:.3em}
 .bar .ic[hidden]{display:none}
 .bar .ic small,.bar .tt-cur .tt-cur-n{display:block;max-width:44px;font-size:8.5px;letter-spacing:-.02em;color:var(--mut);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700}
 .bar .tt-cur:not(.none) .tt-cur-n{color:var(--gold)}
-.bar .hapb[aria-pressed=false]{opacity:.45}
-.bar .hapb[aria-pressed=false]::after{content:"";position:absolute;left:9px;right:9px;top:50%;height:2px;border-radius:1px;background:var(--ink);transform:rotate(-40deg)}
+/* 振動のオン・オフ: ページ最下部のアイコン(TJ 2026-12-04)。タップで切り替え、オフは薄く斜線 */
+.hapw{display:flex;justify-content:center;padding:18px 0 calc(10px + env(safe-area-inset-bottom,0px))}
+.hapb{position:relative;width:56px;height:44px;border:0;background:none;color:var(--ink);padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.hapb[hidden]{display:none}
+.hapb svg{width:44px;height:44px;display:block;margin:auto}
+.hapb[aria-pressed=false]{opacity:.4}
+.hapb[aria-pressed=false]::after{content:"";position:absolute;left:8px;right:8px;top:50%;height:3px;border-radius:2px;background:var(--ink);transform:rotate(-40deg)}
+.hapb:active svg{transform:scale(.92)}
 .lvmenu{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:40;background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:10px;box-shadow:0 14px 30px #000b}
 .lvmenu[hidden]{display:none}
 .lvmenu .lbl{font-size:12px;color:var(--mut);font-weight:800;margin:0 4px 6px}
@@ -454,7 +460,6 @@ header.top .logo-tag{font-size:5px}
   <button class="ic" id="rkOpen" hidden>🏆<small>ランキング</small></button>
   <button class="ic" id="shareBtn" title="この問題を共有" hidden>📤<small>共有</small></button>
   <button class="ic" id="tutBtn">❓<small>遊び方</small></button>
-  <button class="ic hapb" id="hapBtn" hidden aria-pressed="true" title="振動オン">📳<small>振動</small></button>
   <div class="lvmenu" id="lvMenu" hidden>
     <div class="lbl">難易度</div>
     <div id="lvseg" role="group" aria-label="難易度">
@@ -475,7 +480,8 @@ header.top .logo-tag{font-size:5px}
   <aside class="panel">
         <div class="box prompt" id="prompt" aria-live="polite"></div>
     <div class="foot"><div class="status" id="status" role="status"></div><ol class="log" id="log" aria-label="直前の手"></ol>
-      <div class="ctrl"><button class="btn ghost" id="reset">最初から</button><button class="btn ghost" id="ans">答えを見る</button><button class="btn ghost" id="skip">とばす</button><button class="rulelink rl2" type="button" data-rules>ルール</button></div></div>
+      <div class="ctrl"><button class="btn ghost" id="reset">最初から</button><button class="btn ghost" id="ans">答えを見る</button><button class="btn ghost" id="skip">とばす</button><button class="rulelink rl2" type="button" data-rules>ルール</button></div>
+      <div class="hapw"><button class="hapb" id="hapBtn" hidden aria-pressed="true" title="振動オン" aria-label="振動オン"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><rect x="17" y="11" width="14" height="26" rx="3" stroke-width="3.2"/><path d="M11 17v14M37 17v14" stroke-width="3.2"/><path d="M5.5 20.5v7M42.5 20.5v7" stroke-width="3.2"/></svg></button></div></div>
     <div class="box sol" id="sol" hidden></div>
   </aside>
 </main>
@@ -1527,6 +1533,213 @@ fromBank(b,lvl,mode){try{
 GEN.BANK={"s3":[[31000060,2950,2,0.00442],[31000090,3100,6,0.00386],[31000094,2250,2,0.00453],[31000214,7000,7,0.01409],[31000273,3200,2,0.0042],[31000362,1500,4,0.02224],[31000465,2800,2,0.00068],[31000487,5700,2,0.01863],[31000521,4000,10,0.02458],[31000526,1500,6,0.01486],[31000604,2100,7,0.01149],[31000715,3300,3,0.00567],[31000722,2600,2,0.00095],[31000736,2050,1,0.00436],[31000783,3100,1,0.01493],[31000850,4300,3,0.01567],[31000858,2500,2,0.00469],[31000862,3600,2,0.00049],[31000963,2100,3,0.01648],[31001025,4200,1,0.01935],[31001053,4100,2,0.01064],[31001081,2500,4,0.0044],[31001100,2400,4,0.00133],[31001261,3100,1,0.01],[31001305,2100,3,0.01274],[31001380,1750,1,0.00404],[31001438,6300,3,0.00411],[31001466,2200,6,0.01297],[31001541,2100,3,0.01863],[31001606,5100,2,0.00776],[31001621,3400,2,0.02841],[31001622,6300,1,0.017]],"s5":[[51001332,5650,3,0.00111],[51001748,6600,2,0.00035],[51002260,4000,3,0.00144],[51003260,4000,1,0.00013],[51003267,4000,3,0.00258],[51003652,3500,2,0.00051],[51004322,3000,2,0.00186],[51005582,7500,2,0.00089],[51006240,7300,1,0.0003],[52000028,6225,2,0.00044],[52000214,3400,1,0.00218],[52000419,4300,1,0.00199],[52001150,6300,1,0.00133],[52001684,3650,1,0.00072],[52001749,3700,1,0.00133],[52002160,7400,1,0.00115],[52002394,11200,1,0.00224]],"s4":[[41000280,2600,1,0.00574],[41000366,3400,3,0.0019],[41000615,2900,1,0.00051],[41000855,3450,2,0.00137],[41001534,2500,3,0.00111],[41001717,6600,2,0.00135],[41001930,3400,4,0.00932],[41001988,2700,3,0.00118],[41002077,4100,4,0.00277],[41002271,6600,2,0.00214],[41002428,3800,2,0.00634],[41002641,4650,1,0.00192],[41002811,3150,2,0.00666],[41002881,4600,2,0.00641],[41003054,2800,2,0.00718],[41003500,3100,2,0.00172],[41003636,3500,1,0.00224],[41003942,3000,1,0.0004],[41004368,3800,1,0.00568],[41004486,4600,1,0.00959],[41004996,2900,3,0.00806],[41005064,5550,2,0.00644],[41005688,5300,4,0.00243],[41005899,3050,4,0.00137]],"5":[[50000074,5600,2,0.00106],[50000214,6400,2,0.00132],[50000451,5500,1,0.00064],[50000510,13300,2,0.00102],[50000708,13000,2,0.00094],[50000719,6000,2,0.00103],[50000860,6350,1,0.00134],[50000870,5800,2,0.00068],[50001143,13700,2,0.00046],[50001417,5600,2,0.00071],[50001425,14200,1,0.00037],[50001841,6800,2,0.00196],[50002302,5950,1,0.00068],[50002551,8450,1,0.00187],[50003129,12700,1,0.00095],[50003137,9600,1,0.00129],[50003216,19300,1,0.00059],[50003480,15000,2,0.00169],[50003514,5200,2,0.00038],[50003678,5300,2,0.0016],[50003908,5200,1,0.00181],[50003918,8100,2,0.00197],[50003982,5350,2,0.001],[50004141,5650,1,0.00125],[50004186,7500,1,0.00198],[50004387,6600,2,0.00137],[50004667,6750,1,0.0004],[50004740,6300,1,0.00136],[50004782,10600,2,0.00113],[50004867,6250,1,0.00173],[50004944,14900,1,0.00033],[50005282,5300,2,0.00044],[50005332,7300,2,0.00136],[50005534,9200,1,0.00099],[50005646,6900,2,0.00041],[50005814,8300,1,0.0017],[50005850,6400,1,2e-05],[50005984,6500,1,0.00125],[50006129,7000,1,0.00107],[50006174,6800,1,0.00168],[50006271,6600,1,0.00057]]};
 
 
+// ===== 選択式(子ども向け): 最初に2〜3択だけ選び、残りは自動で最善手を再生する =====
+// 出題: 正解手順の各局面で「同じカードの使い方違い」のうち、正解が1つだけで、外れが惜しい(残りLPが少ない)局面を選ぶ。
+// 外れは「正解手順のどのタイミングで使っても届かない」ものだけ残す(タイミング次第で正解になる手を外れにしない)。
+// 質問文は答えを明かさない(どのカードを使うか・何を狙うかは書かない)。選択肢は手の中身だけで、結果は書かない。
+const QZ={on:false,CAP:600000,
+nm(s,id){if(!id||id==='none')return'';const i=+id.slice(1),c=id[0]==='o'?s.opp[i]:id[0]==='m'?s.mine[i]:id[0]==='g'?s.grave[i]:id[0]==='t'?(s.ost||[])[i]:id[0]==='s'?s.sg[i]:null;if(!c)return'';
+  const dup=id[0]==='o'?s.mine.some(m=>m.name===c.name):id[0]==='m'?s.opp.some(o=>o.name===c.name):false;
+  return(id[0]==='o'&&dup?'相手の':id[0]==='m'&&dup?'自分の':id[0]==='g'?'墓地の':id[0]==='t'?'伏せカード':'')+(id[0]==='t'?'「'+c.name+'」':c.name)},
+label(s,a){const N=id=>QZ.nm(s,id),src=a.h!==undefined?(a.fs?s.myst:s.hand)[a.h]:s.mine[a.a];const n=src?src.name:'';
+  if(a.t==='attack')return n+(a.tgt==='direct'?'で直接攻撃':'で'+N(a.tgt)+'を攻撃')+(a.opt==='ban'?'(戦闘後に除外)':'');
+  if(a.t==='summon')return n+'を召喚'+(a.rel?'('+N(a.rel)+'をリリース)':'');
+  if(a.t==='ss')return n+'を特殊召喚';
+  if(a.t==='pos')return n+'を攻撃表示に';
+  if(a.t==='flip')return n+'を反転召喚'+(a.tgt&&a.tgt!=='none'?' → '+N(a.tgt)+(a.tgt2&&a.tgt2!=='none'?'・'+N(a.tgt2):''):'');
+  if(a.t==='eff')return n+'の効果:'+(a.rel?N(a.rel)+'をリリース':N(a.tgt)+'を除外');
+  if(a.t==='setc')return n+'をセット';
+  if(a.t==='spell'){if(a.mode==='steal')return n+':'+N(a.rel)+'をリリースして'+N(a.tgt)+'を奪う';
+    if(a.mode==='pos')return n+':'+N(a.tgt)+'の表示形式を変える';
+    if(a.mode)return n+':'+a.mode.split('|')[0]+(src&&src.eff==='fusion'?'を融合召喚':'');
+    return n+(a.tgt?' → '+N(a.tgt):'を発動')}
+  return n},
+same(a,b){return JSON.stringify(a)===JSON.stringify(b)},
+src(a){return a.h!==undefined?'h'+a.h+(a.fs?'f':''):a.a!==undefined?'m'+a.a:a.t},
+mine(a){return a.t!=='trap'&&a.t!=='oflip'}, // 自分の手(相手の返しは act が自動で選ぶ)
+opt(a){return QZ.mine(a)&&!['phase','phase2','dmg','setc'].includes(a.t)}, // 選択肢にする手
+// 盤面から問題を作る。正解手順の途中の場面を1つ選び、「次の一手は?」として出す。返り値 {step,path,opts:[{label,a,ok}]} か null
+// 悩む問題にするため: 外れは「最善を尽くしても届かないが、惜しい(残りが少ない)手」だけ。
+// 場面の点数 = 惜しい外れの数・正解手の少なさ・「目先の得が大きい外れ」(欲張ると負ける)・正解手が損に見えるか。
+// 最後のとどめ(それだけでLPが0になる手)や、正解の手が1手しかない場面は除く。
+make(p){
+  const memo=new Map(),cap=QZ.CAP,s0=lean(init(p));s0.log=[];
+  const sv=s=>{const t=lean(s);t.log=[];return solve(t,memo,cap)};
+  const best=sv(s0);if(best.d<s0.lp)return null;
+  const st=[];let cur=s0;best.path.forEach((a,i)=>{st.push(cur);cur=apply(cur,a);cur.log=[]});
+  let pick=null;
+  st.forEach((s,i)=>{
+    const a0=best.path[i];if(s.pend||s.dstep||s.lp<=0||!QZ.opt(a0))return;
+    const L=legal(s).filter(QZ.opt);if(L.length<3)return;
+    const ev=[],seen=new Set();
+    for(const a of L){const label=QZ.label(s,a);if(seen.has(label))continue;seen.add(label);
+      const n=apply(s,a),imm=s.lp-n.lp,v=imm+sv(n).d;const sig=x=>JSON.stringify(x.opp.map(o=>[o.name,o.pos,o.atk]));
+      // 見え見えの外れは使わない: 一方的に返り討ちにあうだけの攻撃、相手に何も起きない攻撃(壁を殴るだけ等)、
+      // 直接攻撃できるのに相手モンスターを倒さない攻撃
+      const dumb=a.t==='attack'&&(imm<=0&&n.mine.length<s.mine.length&&n.opp.length>=s.opp.length
+        ||imm<=0&&sig(n)===sig(s)
+        ||a.tgt!=='direct'&&n.opp.length>=s.opp.length&&L.some(b=>b.t==='attack'&&b.a===a.a&&b.tgt==='direct'));
+      ev.push({a,label,imm,v,miss:s.lp-v,myLoss:s.my-n.my,lost:s.mine.length-n.mine.length,dumb})}
+    const ok=ev.filter(e=>e.v>=s.lp),me=ok.find(e=>QZ.same(e.a,a0));if(!me)return;
+    if(me.imm>=s.lp)return; // とどめの一撃は簡単すぎる
+    const thr=Math.max(1200,s.lp*.35); // 惜しい外れだけ
+    const near=ev.filter(e=>e.v<s.lp&&e.miss<=thr&&!e.dumb).sort((x,y)=>(y.imm-x.imm)||(x.miss-y.miss));
+    if(!near.length)return;
+    // 外れ2つ: 目先のダメージが大きいもの(欲張りの罠)と、一番惜しいもの
+    const d1=near[0],d2=[...near].sort((x,y)=>x.miss-y.miss).find(e=>e!==d1);const ds=[d1,d2].filter(Boolean);
+    const trap=(d1.imm>me.imm?2:0)+(me.myLoss>0||me.lost>0?2:0)+(me.imm===0?1:0);
+    const score=near.length*1.5+(1-ok.length/ev.length)*4+trap-ds.reduce((t,d)=>t+d.miss,0)/Math.max(1,s0.lp)*3+(i>0?.5:0);
+    if(!pick||score>pick.score)pick={score,i,opts:[{label:me.label,a:me.a,ok:true},...ds.map(d=>({label:d.label,a:d.a,ok:false}))]}
+  });
+  if(!pick)return null;
+  const opts=pick.opts;
+  let h=0;for(const ch of JSON.stringify(p.id||p.lp))h=(h*31+ch.charCodeAt(0))>>>0;
+  for(let i=opts.length-1;i>0;i--){h=(h*1103515245+12345)>>>0;const j=h%(i+1);[opts[i],opts[j]]=[opts[j],opts[i]]}
+  return{opts,path:best.path,step:pick.i,score:pick.score};
+},
+// 問題の場面(正解手順を step 手目の直前まで進めた盤面)。説明文つきの盤面に手順を当て直す
+scene(p,q){let s=init(p);for(const a of q.path.slice(0,q.step))s=apply(s,a);s.log=[];return s},
+
+};
+QZ.FIXQ={"死霊とマシュマロン":{"opts":[{"label":"突進 → ブラック・マジシャン","a":{"t":"spell","h":1,"tgt":"m0"},"ok":false},{"label":"地割れ → マシュマロン","a":{"t":"spell","h":0,"tgt":"o0"},"ok":true},{"label":"収縮 → 魂を削る死霊","a":{"t":"spell","h":2,"tgt":"o1"},"ok":false}],"path":[{"t":"spell","h":0,"tgt":"o0"},{"t":"phase"},{"t":"spell","h":0,"tgt":"o0"},{"t":"spell","h":0,"tgt":"o0"},{"t":"attack","a":0,"tgt":"o0"},{"t":"attack","a":1,"tgt":"direct"},{"t":"attack","a":2,"tgt":"direct"}],"step":0},"2体目のサイバー":{"opts":[{"label":"死者蘇生 → 墓地のサイバー・ドラゴン","a":{"t":"spell","h":2,"tgt":"g0"},"ok":true},{"label":"リミッター解除を発動","a":{"t":"spell","h":0},"ok":false}],"path":[{"t":"ss","h":0},{"t":"spell","h":2,"tgt":"g0"},{"t":"phase"},{"t":"spell","h":0},{"t":"attack","a":0,"tgt":"o0"},{"t":"spell","h":0,"mode":"steal","rel":"m0","tgt":"o0"},{"t":"attack","a":0,"tgt":"direct"},{"t":"attack","a":1,"tgt":"direct"}],"step":1},"用済みのレッグル":{"opts":[{"label":"エネミーコントローラー:ブラック・マジシャンをリリースして青眼の白龍を奪う","a":{"t":"spell","h":0,"mode":"steal","rel":"m2","tgt":"o0"},"ok":false},{"label":"突進 → 魂を削る死霊","a":{"t":"spell","h":1,"tgt":"o1"},"ok":true},{"label":"エネミーコントローラー:レッグルをリリースして青眼の白龍を奪う","a":{"t":"spell","h":0,"mode":"steal","rel":"m1","tgt":"o0"},"ok":false}],"path":[{"t":"spell","h":1,"tgt":"m0"},{"t":"spell","h":1,"tgt":"g0"},{"t":"phase"},{"t":"spell","h":1,"tgt":"o1"},{"t":"attack","a":1,"tgt":"direct"},{"t":"spell","h":0,"mode":"steal","rel":"m1","tgt":"o0"},{"t":"attack","a":0,"tgt":"direct"},{"t":"attack","a":1,"tgt":"direct"},{"t":"attack","a":2,"tgt":"direct"}],"step":3},"縮めて跳ね返す":{"opts":[{"label":"収縮 → ビッグ・シールド・ガードナー","a":{"t":"spell","h":3,"tgt":"o0"},"ok":false},{"label":"魔導師の力 → エルフの剣士","a":{"t":"spell","h":1,"tgt":"m1"},"ok":true},{"label":"魔導師の力 → アマゾネスの剣士","a":{"t":"spell","h":1,"tgt":"m0"},"ok":false}],"path":[{"t":"spell","h":1,"tgt":"m1"},{"t":"spell","h":1,"tgt":"m1"},{"t":"phase"},{"t":"spell","h":1,"tgt":"m0"},{"t":"attack","a":0,"tgt":"o0"},{"t":"spell","h":0,"mode":"steal","rel":"m0","tgt":"o1"},{"t":"attack","a":0,"tgt":"o0"},{"t":"attack","a":1,"tgt":"direct"}],"step":0},"巨大化の条件":{"opts":[{"label":"突進 → アマゾネスの剣士","a":{"t":"spell","h":1,"tgt":"m1"},"ok":false},{"label":"突進 → ビッグ・シールド・ガードナー","a":{"t":"spell","h":1,"tgt":"o1"},"ok":false},{"label":"巨大化 → ブラック・マジシャン","a":{"t":"spell","h":0,"tgt":"m0"},"ok":true}],"path":[{"t":"spell","h":0,"tgt":"m0"},{"t":"phase"},{"t":"spell","h":0,"tgt":"m0"},{"t":"attack","a":2,"tgt":"o1"},{"t":"attack","a":0,"tgt":"o1"},{"t":"attack","a":1,"tgt":"o0"}],"step":0}}; // 用意した5問の出題(作り置き。puzzles.js や engine.js を変えたら作り直す)
+if(typeof document!=='undefined'){
+// ---- 画面(tpl.html の中で動く。G・act・render などは tpl.html 側の関数) ----
+Object.assign(QZ,{q:null,qid:null,ph:'think',plan:[],pick:-1,tried:[],info:null,fast:0,watch:false,tm:0,skips:0,
+boot(){
+  if(window.__dbg)window.__dbg.QZ=QZ; // 確認用
+  // 通常版にも入れる(TJ 2026-12-04「通常版に実装して」)。最初は選択式、メニューの「遊び方」で自分で動かすに切替
+  QZ.on=store.get('nk_quiz',true)!==false;
+  const st=document.createElement('style');st.textContent=`
+body.quiz #reset,body.quiz #ans,body.quiz #status,body.quiz #undo,body.quiz #toBattle,body.quiz #toMain2,body.quiz #toDmg{display:none}
+.lvmenu #qzseg{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.lvmenu #qzseg button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;min-height:48px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;cursor:pointer}
+.lvmenu #qzseg button b{font-size:15px}.lvmenu #qzseg button span{font-size:12px;color:var(--mut);line-height:1.35;font-weight:700}
+.lvmenu #qzseg button[aria-pressed=true]{border-color:var(--gold);background:#ffc94d1f}
+.qz .qh{font-weight:800;font-size:19px;line-height:1.35}
+body.qzbad::before{content:"";position:fixed;inset:0;z-index:25;background:#000b;animation:qzdim .35s ease-out both;pointer-events:none}
+@keyframes qzdim{from{opacity:0}to{opacity:1}}
+.qz .qhr{display:flex;align-items:center;gap:8px}.qz .qhr .qh{flex:1}
+.qzmin{flex:none;min-height:36px;padding:4px 12px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--mut);font:inherit;font-size:13px;font-weight:800;cursor:pointer}
+.qzbar{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:44px;padding:4px 2px;border:0;background:none;color:var(--ink);font:inherit;cursor:pointer}
+.qzbar b{font-size:17px}.qzbar span{color:var(--gold);font-weight:800;font-size:14px}
+@keyframes qzup{from{opacity:0;transform:translateY(26px) scale(.96)}to{opacity:1;transform:none}}
+.qz.pop .qh,.qz.pop .qs,.qz.pop .qo button{animation:qzup .5s cubic-bezier(.2,.8,.3,1.15) both}
+.qz.pop .qs{animation-delay:.12s}.qz.pop .qo button:nth-child(1){animation-delay:.3s}.qz.pop .qo button:nth-child(2){animation-delay:.45s}.qz.pop .qo button:nth-child(3){animation-delay:.6s}
+@media(prefers-reduced-motion:reduce){.qz.pop .qh,.qz.pop .qs,.qz.pop .qo button{animation:none}}
+.qz .qs{color:var(--mut);font-size:13px;font-weight:700;margin-top:2px}
+.qz .qi{margin:8px 0 0;padding:8px 10px;border-radius:10px;background:var(--panel);border:1px solid var(--line);font-size:13px;line-height:1.5}
+.qz .qi b{font-size:14px}.qz .qi .meta{margin:0}
+.qz .qo{display:grid;gap:8px;margin-top:10px}
+.qz .qo button{display:flex;align-items:center;gap:12px;width:100%;min-height:54px;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;font-size:16px;font-weight:800;text-align:left;cursor:pointer;line-height:1.35}
+.qz .qo button:active{transform:scale(.98)}
+.qz .qo button i{font-style:normal;font:700 22px/1 "Chakra Petch",sans-serif;color:var(--gold);min-width:.9em}
+.qz .qo button[disabled]{opacity:.45;cursor:default}
+.qz .qo button small{margin-left:auto;color:var(--red);font-size:13px;white-space:nowrap}
+.qz .qc{display:flex;align-items:center;gap:8px;font-weight:800}.qz .qc span{flex:1;min-width:0}
+.qz .qc b{color:var(--gold)}
+.qz .miss{font:800 40px/1.1 "M PLUS 1 Code",sans-serif;color:var(--red);text-align:center;margin:4px 0 0}
+.qz .mh{text-align:center;font-weight:800;font-size:18px;margin-top:4px}
+.qz .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.qz .row .btn{flex:1}
+.win .qzr{font-size:15px;color:var(--mut);line-height:1.6;margin:0 0 14px}.win .qzr b{color:var(--gold);font-size:22px;display:block}
+.win .qzr+p{display:none}
+.win .qzr em{font-style:normal;color:var(--red)}`;
+  document.head.appendChild(st);
+  const md=$('mdseg');if(md){const l=document.createElement('div');l.className='lbl';l.style.marginTop='12px';l.textContent='遊び方';
+    const g=document.createElement('div');g.id='qzseg';g.setAttribute('role','group');g.setAttribute('aria-label','遊び方');
+    g.innerHTML='<button data-qzmode="1"><b>選ぶだけ</b><span>次の一手を選ぶと、あとは自動で動く</span></button><button data-qzmode="0"><b>自分で動かす</b><span>全部の手を自分で操作する</span></button>';
+    md.after(l,g)}
+  QZ.sync();
+},
+sync(){document.body.classList.toggle('quiz',QZ.on);document.querySelectorAll('#qzseg button').forEach(b=>b.setAttribute('aria-pressed',String((b.dataset.qzmode==='1')===QZ.on)))},
+setOn(v){if(v===QZ.on)return;QZ.on=v;document.body.classList.remove('qzbad');store.set('nk_quiz',v);QZ.stop();QZ.qid=null;QZ.sync();
+  if(G.cur&&G.s){G.s=init(G.cur);G.hist=[];G.sel=null}render()},
+// 盤面全体をまず見せ、少しおいてから質問と選択肢を浮かび上がらせる(盤面をタップするとすぐ出る)
+hold(){clearTimeout(QZ.rt);QZ.rev=false;QZ.rt=setTimeout(QZ.show,1700)},
+show(){clearTimeout(QZ.rt);if(QZ.rev)return;QZ.rev=true;QZ.mini=false;QZ.anim=true;QZ.prompt();QZ.anim=false},
+// 連続正解数(選択式だけの記録。1回目で正解した時だけ数え、不正解・答えを見る・解かずに次へで0に戻る)
+st(){const v=store.get('nk_qz_streak',null);return v&&typeof v.cur==='number'?v:{cur:0,best:0}},
+streak(ok){const v=QZ.st();v.cur=ok?v.cur+1:0;v.best=Math.max(v.best,v.cur);store.set('nk_qz_streak',v);return v},
+badge(){const rb=$('rkBadge');if(!rb)return;if(G.lvl===5&&window.RK){rb.innerHTML=window.RK.badgeHTML().replace('<small> / ','<small>');return} // ★8はランキングと同じ数字
+  const v=QZ.st();rb.innerHTML=`<span class="rk-badge">連続正解 <b>${v.cur}</b><small>自己ベスト ${v.best}</small></span>`},
+stop(){clearTimeout(QZ.tm);QZ.tm=0;QZ.plan=[];QZ.fast=0},
+// 用意した問題は出題を作り置き(FIXQ)。盤面やルールが変わって合わなくなったら、その場で作り直す
+build(){const p=G.cur;if(!p||p.id!==QZ.qid)return;const id=p.id;
+  let q=null;const f=QZ.FIXQ[p.title];
+  if(f&&!p.gen){try{const s0=init(p);if(f.opts.every(o=>o.pre<=f.path.length))q=f}catch(e){}}
+  if(!q){try{q=QZ.make(p)}catch(e){q=null}}
+  if(QZ.qid!==id)return;
+  if(!q){QZ.skips++;if(QZ.skips<6)return nextPuzzle()} // 選択式にできない盤面(約2割)は黙って次へ
+  QZ.skips=0;QZ.q=q;QZ.hold();G.s=QZ.scene(p,q);G.hist=[];G.sel=null;QZ.pre=QZ.story(p,q);render()},
+// ここまでの流れ(場面の前に自動で進めた手)を短い文で
+story(p,q){let x=init(p);const L=[];for(const a of q.path.slice(0,q.step)){if(QZ.opt(a))L.push(QZ.label(x,a));else if(a.t==='phase')L.push('バトルフェイズへ');else if(a.t==='phase2')L.push('メインフェイズ2へ');x=apply(x,a)}return L},
+newPuzzle(){if(QZ.q&&!QZ.solved&&QZ.qid)QZ.streak(false);QZ.solved=false;QZ.stop();QZ.qid=G.cur.id;
+  // ★8はランキング・称号(rank.js / titles.js)にも数える。通常の操作と同じ記録(連続クリア)に入る
+  window.RK?.setLevel?.(LVL[G.lvl].slice(1));window.RK?.onPuzzle?.(G.cur.id);QZ.q=null;QZ.ph='think';QZ.tried=[];QZ.pick=-1;QZ.info=null;QZ.watch=false;
+  const fresh=!G.hist.length;
+  setTimeout(()=>{if(QZ.qid!==G.cur?.id)return;if(!fresh){G.s=init(G.cur);G.hist=[];G.sel=null;render()}setTimeout(QZ.build,40)},0)},
+tap(id){if(QZ.ph!=='think'||!QZ.q)return;if(!QZ.rev)return QZ.show();QZ.mini=false;QZ.info=QZ.info===id?null:id;QZ.prompt()},
+go(i,watch){const o=QZ.q.opts[i];QZ.stop();QZ.pick=i;QZ.watch=!!watch;QZ.ph='play';QZ.info=null;
+  G.s=QZ.scene(G.cur,QZ.q);G.hist=[];G.sel=null;
+  QZ.plan=[{a:o.a,choice:1}];
+  render();QZ.tm=setTimeout(QZ.tick,500)},
+step(a){if(QZ.fast===2){G.hist.push(G.s);G.s=apply(G.s,a);for(let i=0;G.s.pend&&i<8;i++){const o=worstOpp(G.s);if(!o)break;G.s=apply(G.s,o)}}else act(a)},
+tick(){
+  QZ.tm=0;const s=G.s;if(!s||QZ.ph!=='play')return;
+  if(s.lp>0&&QZ.plan.length){
+    let it=QZ.plan[0];const L=legal(s);
+    if(!L.some(x=>QZ.same(x,it.a))){ // 相手の返しで手順がずれた時は、そこから最善を探し直す
+      if(it.choice){const p=solve(lean(s),new Map(),QZ.CAP).path.filter(QZ.mine);QZ.plan=p.map(a=>({a}))}
+      else{QZ.plan=QZ.plan.filter(x=>x.choice)}
+      it=QZ.plan[0];if(!it||!L.some(x=>QZ.same(x,it.a)))QZ.plan=[]}
+    if(QZ.plan.length){QZ.plan.shift();QZ.step(it.a);
+      if(it.choice&&G.s.lp>0){let p=[];try{p=solve(lean(G.s),new Map(),QZ.CAP).path}catch(e){}QZ.plan=p.filter(QZ.mine).map(a=>({a}))}
+      if(QZ.fast===2)return QZ.tick();
+      QZ.tm=setTimeout(QZ.tick,QZ.fast?380:G.s.dstep?650:1150);return}
+  }
+  QZ.ph='done';const o=QZ.q.opts[QZ.pick];
+  if(!QZ.solved){if(G.s.lp<=0&&!QZ.watch&&!QZ.tried.length){QZ.streak(true);QZ.solved=true;window.RK?.onClear?.()}else{if(QZ.st().cur)QZ.streak(false);QZ.solved=true;window.RK?.onFail?.(QZ.watch?'答えを見た':'不正解だった')}}
+  if(G.s.lp>0&&!QZ.watch&&!QZ.tried.includes(QZ.pick))QZ.tried.push(QZ.pick);
+  render()},
+prompt(){
+  const s=G.s,el=$('prompt');if(el)el.innerHTML='';
+  QZ.badge();
+  document.body.classList.toggle('qzbad',!!(s&&QZ.ph==='done'&&s.lp>0&&QZ.q)); // 不正解の時は画面全体を暗くするif(!s||!G.cur)return hideSheet();
+  if(QZ.qid!==G.cur.id)QZ.newPuzzle();
+  const q=QZ.q,L='ABC';
+  if(!q)return showSheet('<div class="qz"><div class="qh">問題を準備中…</div><div class="qs">盤面を見て待っていてください</div></div>');
+  if(QZ.ph==='think'){
+    if(!QZ.rev)return hideSheet();
+    // 選択肢を小さくたたんで盤面を見られる(TJ 2026-12-04)。たたんだバーをタップで戻す
+    if(QZ.mini)return showSheet('<button class="qzbar" data-qzmini="0"><b>次の一手は?</b><span>選択肢を出す ▲</span></button>');
+    let info='';if(QZ.info){const c=findCard(QZ.info);if(c)info=`<div class="qi"><b>${esc(c.name)}</b><div class="meta">${cardMeta(c,QZ.info)}</div>${esc(c.text||'')}</div>`}
+    const pre=QZ.pre||[];
+    showSheet(`<div class="qz${QZ.anim?' pop':''}"><div class="qhr"><div class="qh">次の一手は?</div><button class="qzmin" data-qzmini="1" aria-label="選択肢をたたんで盤面を見る">盤面を見る ▼</button></div>${pre.length?`<div class="qs">ここまで: ${pre.map(esc).join(' / ')}</div>`:'<div class="qs">ターンのはじめ</div>'}${info}
+      <div class="qo">${q.opts.map((o,i)=>{const t=QZ.tried.includes(i);return`<button data-qzopt="${i}" ${t?'disabled':''}><i>${L[i]}</i>${esc(o.label)}${t?'<small>✕</small>':''}</button>`}).join('')}</div></div>`);return}
+  if(QZ.ph==='play'){const o=q.opts[QZ.pick];
+    showSheet(`<div class="qz"><div class="qc"><span>${QZ.watch?'答え':'あなたの選択'}: <b>${L[QZ.pick]}</b> ${esc(o.label)}</span></div><div class="row"><button class="btn ghost" data-qzfast="1">⏩ 早送り</button><button class="btn ghost" data-qzfast="2">⏭ 結果へ</button></div></div>`);return}
+  // 結果
+  const o=q.opts[QZ.pick];
+  if(s.lp<=0){hideSheet();const w=document.querySelector('#board .win>div');
+    if(w&&!w.querySelector('.qzr')){const d=document.createElement('div');d.className='qzr';d.innerHTML=QZ.watch?'<b>これが答え</b>':QZ.tried.length?'<b>正解!(2回目)</b>連続正解は0から':`<b>正解!</b>${/^p/.test(G.cur.id)&&G.lvl===5?'':G.lvl===5&&window.RK?'★8 連続 '+window.RK.badgeHTML().match(/<b>(\d+)/)?.[1]:'連続正解 '+QZ.st().cur}`;w.querySelector('h2')?.after(d)}
+    return}
+  const left=q.opts.some((x,i)=>!x.ok&&!QZ.tried.includes(i)&&i!==QZ.pick)||q.opts.some((x,i)=>x.ok);
+  showSheet(`<div class="qz"><div class="miss">不正解…</div><div class="mh">LPを0にできなかった</div><div class="qs" style="text-align:center">${L[QZ.pick]} ${esc(o.label)}</div>
+    <div class="row"><button class="btn" data-qzretry="1">もう一回選ぶ</button></div><div class="row"><button class="btn ghost" data-qzans="1">答えを見る</button><button class="btn ghost" data-qznext="1">次の問題</button></div></div>`);
+},
+});
+document.addEventListener('click',e=>{const t=e.target.closest('[data-qzmini],[data-qzopt],[data-qzfast],[data-qzretry],[data-qzans],[data-qznext],[data-qzmode]');if(!t)return;
+  if(t.dataset.qzmode)return lvMenu(false),QZ.setOn(t.dataset.qzmode==='1');
+  if(!QZ.on||!QZ.q)return;
+  if(t.dataset.qzmini){QZ.mini=t.dataset.qzmini==='1';return QZ.prompt()}
+  if(t.dataset.qzopt)return QZ.go(+t.dataset.qzopt);
+  if(t.dataset.qzfast){QZ.fast=+t.dataset.qzfast;if(QZ.tm){clearTimeout(QZ.tm);QZ.tick()}return}
+  if(t.dataset.qzretry){QZ.stop();QZ.ph='think';QZ.hold();G.s=QZ.scene(G.cur,QZ.q);G.hist=[];return render()}
+  if(t.dataset.qzans)return QZ.go(QZ.q.opts.findIndex(o=>o.ok),true);
+  if(t.dataset.qznext){QZ.stop();return nextPuzzle()}
+});
+}
+if(typeof module!=='undefined')module.exports=QZ;
+
 const $=id=>document.getElementById(id);
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // 出題の流れ: 用意した問題(初回のみ)→ 自動生成(★4,★4,★5…)を順に出す。選択・問題名はなし。
@@ -1535,7 +1748,7 @@ const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 let G={lvl:4,mode:'normal',queues:{3:[],4:[],5:[],s3:[],s4:[],s5:[]},cur:null,hist:[],s:null,sel:null,show:false,job:null,waiting:false};
 const LVL={3:'★4',4:'★6',5:'★8'};
 // ランキング・称号は通常・伏せありどちらの★8でも数える(TJ決定 2026-12-02)。出題中の問題は rank.js がモードごとに覚える
-const RKx=()=>window.RK;
+const RKx=()=>QZ.on?null:window.RK; // 選択式(quiz.js)の間はランキングに数えない
 // 問題の列: 通常は 3/4/5、伏せありは s3/s4/s5
 const QK=l=>(G.mode==='set'?'s':'')+l,qkOf=p=>(p.mode==='set'?'s':'')+(p.lv||G.lvl);
 const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
@@ -1591,6 +1804,7 @@ const curKey=sel=>KEYS.find(k=>!(k in sel.ch)&&sel.acts.some(a=>a[k]!==undefined
 function choose(k,v){const c=G.sel.acts.filter(a=>a[k]===v);if(!c.length)return false;G.sel.acts=c;G.sel.ch[k]=v;if(!curKey(G.sel)&&c.length===1)act(c[0]);else render();return true}
 
 function clickId(id){
+  if(QZ.on)return QZ.tap(id);
   const s=G.s;if(s.lp<=0)return;
   if(G.sel){const k=curKey(G.sel);if(k&&k!=='mode'&&choose(k,id))return}
   if(G.sel&&G.sel.src===id){G.sel=null;return render()}
@@ -1670,7 +1884,7 @@ const HAP={on:store.get('nk_hap',true),
   get ok(){return this.ios||('vibrate' in navigator&&matchMedia('(pointer:coarse)').matches)},
   tick(){const l=document.createElement('label');l.setAttribute('aria-hidden','true');l.style.display='none';l.innerHTML='<input type="checkbox" switch>';l.addEventListener('click',e=>e.stopPropagation());document.head.appendChild(l);l.click();l.remove()},
   buzz(pat,ticks){if(!this.on||!this.ok)return;try{if(this.ios)ticks.forEach(ms=>ms?setTimeout(()=>this.tick(),ms):this.tick());else navigator.vibrate(pat)}catch(e){}}};
-function hapUI(){const b=$('hapBtn');if(!b)return;b.hidden=!HAP.ok;b.setAttribute('aria-pressed',String(HAP.on));b.title=HAP.on?'振動オン':'振動オフ'}
+function hapUI(){const b=$('hapBtn');if(!b)return;b.hidden=!HAP.ok;b.setAttribute('aria-pressed',String(HAP.on));b.title=HAP.on?'振動オン':'振動オフ';b.setAttribute('aria-label',b.title)}
 $('hapBtn')?.addEventListener('click',()=>{HAP.on=!HAP.on;store.set('nk_hap',HAP.on);hapUI();HAP.buzz([40],[0])});
 hapUI();
 function animLP(){
@@ -1774,7 +1988,7 @@ function shatter(g){
 }
 // ドラッグで攻撃: 自分のモンスターを相手のモンスターか相手LPへ引っぱって離す(タップ2回でも同じ)
 let DR=null,SUP=0;
-function markDrag(){if(!G.s||G.s.phase!=='battle'||G.s.lp<=0)return;new Set(legal(G.s).filter(a=>a.t==='attack').map(a=>a.a)).forEach(i=>document.querySelector(`#board [data-id="m${i}"]`)?.classList.add('canatk'))}
+function markDrag(){if(QZ.on||!G.s||G.s.phase!=='battle'||G.s.lp<=0)return;new Set(legal(G.s).filter(a=>a.t==='attack').map(a=>a.a)).forEach(i=>document.querySelector(`#board [data-id="m${i}"]`)?.classList.add('canatk'))}
 function dragEnd(e,ok){
   const d=DR;DR=null;if(!d||!d.on)return;SUP=performance.now();
   document.querySelectorAll('#board .hov').forEach(x=>x.classList.remove('hov'));
@@ -1888,7 +2102,7 @@ function render(){
   const rb=$('rkBadge'),ro=$('rkOpen');if(rb)rb.innerHTML=rkB();if(ro)ro.hidden=!window.RK;
   ['reset','ans','skip'].forEach(i=>$(i).disabled=!s);
   if(!s){
-    $('board').innerHTML=`<div class="wait">${G.mode==='set'?'伏せあり ':''}${LVL[G.lvl]}の問題を作っています…${G.lvl===5?'<small>★8は1分ほどかかることがあります</small>':''}<small id="gprog">${G.job?`候補を ${G.job.n} 件調べました`:''}</small></div>`;
+    $('board').innerHTML=`<div class="wait">${G.mode==='set'?'伏せあり ':''}${LVL[G.lvl]}の問題を作っています…${G.lvl===5?'<small>★8は1分ほどかかることがあります</small>':''}</div>`;
     ['status','log','prompt'].forEach(i=>$(i).textContent='');$('sol').hidden=true;hideSheet();return;
   }
   const k=G.sel&&curKey(G.sel);
@@ -1933,7 +2147,7 @@ function onGenerated(e,seed,lvl){
   G.job=null;const k=(e.mode==='set'?'s':'')+lvl;(G.queues[k]||=[]).push(mkPuzzle(e,seed,lvl));
   if(G.waiting&&k===QK(G.lvl))nextPuzzle();else{persist();ensureGen()}
 }
-function genProgress(n){if(G.job)G.job.n=n;const g=$('gprog');if(g)g.textContent=`候補を ${n} 件調べました`}
+function genProgress(n){if(G.job)G.job.n=n} // 進み具合の件数は出さない(TJ 2026-12-04)
 let WK=null,wkBroken=false;
 function worker(){
   if(WK||wkBroken)return WK;
@@ -2050,6 +2264,7 @@ document.addEventListener('click',e=>{const t=e.target;
 });
 
 function renderPrompt(){
+  if(QZ.on)return QZ.prompt();
   const s=G.s,el=$('prompt');
   if(s.lp<=0){hideSheet();el.innerHTML='<div class="hd">クリア</div><div class="tx">解答と解説は「答えを見る」で確認できます。</div>';return}
   if(s.lp<=0||!G.sel)hideSheet();
@@ -2146,17 +2361,18 @@ document.addEventListener('click',e=>{
   if(id==='setc'&&G.sel&&G.sel.setc)return act(G.sel.setc);
   if(id==='cancel'){G.sel=null;return render()}
 });window.__dbg={get G(){return G},setMode,GEN,solve,init,act,load(p){loadPuzzle({...p,id:p.id||'dbg'})}};
-window.RK?.subscribe?.(()=>{const rb=$('rkBadge');if(rb)rb.innerHTML=rkB()});
+window.RK?.subscribe?.(()=>{if(QZ.on)return QZ.badge();const rb=$('rkBadge');if(rb)rb.innerHTML=rkB()});
 window.claude?.hot?.snapshot?.(snap);
 const boot=d=>{
+  QZ.boot();
   const ok=x=>x&&x.v===8&&x.queues;
   const sv=ok(d)?d:store.get(FLOW,null);
   if(ok(sv)){G={...G,lvl:sv.lvl||4,mode:sv.mode==='set'?'set':'normal',queues:{3:[],4:[],5:[],s3:[],s4:[],s5:[],...sv.queues},cur:sv.cur,hist:sv.hist||[],s:sv.s,show:!!sv.show};
-    if(!store.get(TUTK,0)&&!SHQ)return startTut();
+    if(!store.get(TUTK,0)&&!SHQ&&!QZ.on)return startTut();
     RKx()?.setLevel?.(LVL[G.lvl].slice(1));
     if(G.cur&&G.s){RKx()?.onPuzzle(G.cur.id);render();ensureGen();return}
     return nextPuzzle()}
-  [3,4,5].forEach(l=>G.queues[l]=fixedFor(l));if(!store.get(TUTK,0)&&!SHQ)return startTut();RKx()?.setLevel?.(LVL[G.lvl].slice(1));nextPuzzle();
+  [3,4,5].forEach(l=>G.queues[l]=fixedFor(l));if(!store.get(TUTK,0)&&!SHQ&&!QZ.on)return startTut();RKx()?.setLevel?.(LVL[G.lvl].slice(1));nextPuzzle();
 };
 const bootS=d=>{boot(d);if(SHQ)openShared(SHQ)};
 window.claude?.hot?.ready?window.claude.hot.ready(bootS):bootS(window.claude?.hot?.data??{});
