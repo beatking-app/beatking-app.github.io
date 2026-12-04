@@ -1622,8 +1622,10 @@ make(p){
   const st=[];let cur=s0;best.path.forEach((a,i)=>{st.push(cur);cur=apply(cur,a);cur.log=[]});
   let pick=null;
   st.forEach((s,i)=>{
-    const a0=best.path[i];if(s.pend||s.dstep||s.lp<=0||!QZ.opt(a0))return;
-    const L=legal(s).filter(QZ.opt);if(L.length<3)return;
+    // バーンカード(火の粉・昼夜の大火事)は選択肢にあると正解とわかるので、出題にも外れにも使わない(TJ 2026-12-04)
+    const burn=a=>{const c=a.h!==undefined?(a.fs?s.myst:s.hand)[a.h]:null;return!!c&&c.eff==='burn'};
+    const a0=best.path[i];if(s.pend||s.dstep||s.lp<=0||!QZ.opt(a0)||burn(a0))return;
+    const L=legal(s).filter(a=>QZ.opt(a)&&!burn(a));if(L.length<3)return;
     const ev=[],seen=new Set();
     for(const a of L){const label=QZ.label(s,a);if(seen.has(label))continue;seen.add(label);
       const n=apply(s,a),imm=s.lp-n.lp,v=imm+sv(n).d;const sig=x=>JSON.stringify(x.opp.map(o=>[o.name,o.pos,o.atk]));
