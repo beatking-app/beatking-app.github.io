@@ -1564,8 +1564,9 @@ fromBank(b,lvl,mode){try{
 };
 // 解説(TJ 2026-12-04「タッチしたら見られる解説」): 解答の手順の途中で相手が別の返し方をした場合に、どう続ければ0にできるか。
 // 相手の伏せの判断がある所ごとに、選ばれなかった返し方を試し、その先の最善の手順をソルバーで書き出す
-GEN.explain=function(q,max=6){
-  const best=GEN.sv(q);let s=init(q);const out=[];
+GEN.explain=function(q,max=6,s0,path){
+  // s0/path を渡すと、その場面から(選択式なら選んだ手から)の分岐だけを出す
+  let s=s0||init(q);const best={path:path||GEN.sv(s).path};const out=[];
   const keep=l=>!/^[^:]*(を破壊|は戦闘では破壊されない|攻撃表示になった)$/.test(l);
   const when=p=>{const a=p.act;if(p.w==='atk')return s.mine[a.a].name+' の攻撃宣言時';if(p.w==='sum')return '召喚した時';
     if(a.t==='flip')return s.mine[a.a].name+' の反転召喚時';const c=(a.fs?s.myst:s.hand)[a.h];return c?c.name+(c.kind==='monster'?' の召喚時':' の発動時'):'発動時'};
@@ -1652,17 +1653,17 @@ make(p){
 // 問題の場面(正解手順を step 手目の直前まで進めた盤面)。説明文つきの盤面に手順を当て直す
 // 解説(TJ 2026-12-04「解説も出ない」): 正解の手順、ほかの選択肢がなぜ届かないか、伏せありなら相手の別の返し方。重いので押した時に計算
 explain(){const q=QZ.q,p=G.cur;if(q._ex)return q._ex;const L='ABC',ex={wrong:[],br:[],steps:null};
-  // 手順は、問題の場面まで進めてから正解の選択肢を打ち、相手の最善の返しとこちらの最善の続きを流したもの(再生と同じ流れ)
-  try{let x=init(p);for(const a of q.path.slice(0,q.step))x=apply(x,a);x=apply(x,q.opts.find(o=>o.ok).a);
+  // 手順は(TJ 2026-12-04: 選んだ手以降だけ)、問題の場面まで進めてから正解の選択肢を打ち、相手の最善の返しとこちらの最善の続きを流したもの(再生と同じ流れ)
+  const okA=q.opts.find(o=>o.ok).a;try{let x=QZ.scene(p,q);x=apply(x,okA);
     const fin=()=>{for(let k=0;x.pend&&k<8;k++)x=apply(x,worstOpp(x))};fin();
     for(let k=0;k<40&&x.lp>0&&legal(x).length;k++){const b=solve(lean(x),new Map(),QZ.CAP).path[0];if(!b)break;x=apply(x,b);fin()}
     if(x.lp<=0)ex.steps=x.log.filter(l=>!/^[^:]*(を破壊|は戦闘では破壊されない|攻撃表示になった)$/.test(l))}catch(e){}
   q.opts.forEach((o,i)=>{if(o.ok)return;try{let n=apply(QZ.scene(p,q),o.a);for(let k=0;n.pend&&k<8;k++)n=apply(n,worstOpp(n));
     const why=n.my<=0?'自分のLPが0になってしまう':'その後どう動いても、相手のLPが '+Math.max(0,n.lp-(n.my>0?GEN.sv(n).d:0))+' 残る';ex.wrong.push(L[i]+' '+o.label+':'+why)}catch(e){}});
-  if(p.ost&&p.ost.length)try{ex.br=GEN.explain(p)}catch(e){}
+  if(p.ost&&p.ost.length)try{const s0=QZ.scene(p,q);ex.br=GEN.explain(p,6,s0,[okA,...GEN.sv(apply(s0,okA)).path])}catch(e){}
   return q._ex=ex},
 exHTML(){const q=QZ.q,p=G.cur,ex=q._ex,L='ABC',ok=q.opts.findIndex(o=>o.ok);
-  const body=!ex?'<p class="exw">計算中…</p>':`<p><b>正解 ${L[ok]} ${esc(q.opts[ok].label)}</b></p><p>最初からの手順:</p><ol>${(ex.steps||p.sol||[]).map(l=>`<li>${esc(l)}</li>`).join('')}</ol>${ex.wrong.length?`<p><b>ほかの選択肢</b></p><ul>${ex.wrong.map(w=>`<li>${esc(w)}</li>`).join('')}</ul>`:''}${p.why?`<p class="exw">${esc(p.why)}</p>`:''}${ex.br.length?`<p><b>相手がほかの返し方をしたら</b></p>${ex.br.map(x=>`<div class="exi"><b>${esc(x.when)}に、${esc(x.what)}</b><ol>${x.steps.map(l=>`<li>${esc(l)}</li>`).join('')}</ol></div>`).join('')}`:''}`;
+  const body=!ex?'<p class="exw">計算中…</p>':`<p><b>正解 ${L[ok]} ${esc(q.opts[ok].label)}</b></p><p>この一手からの手順:</p><ol>${(ex.steps||['(手順を計算できませんでした)']).map(l=>`<li>${esc(l)}</li>`).join('')}</ol>${ex.wrong.length?`<p><b>ほかの選択肢</b></p><ul>${ex.wrong.map(w=>`<li>${esc(w)}</li>`).join('')}</ul>`:''}${p.why?`<p class="exw">${esc(p.why)}</p>`:''}${ex.br.length?`<p><b>相手がほかの返し方をしたら</b></p>${ex.br.map(x=>`<div class="exi"><b>${esc(x.when)}に、${esc(x.what)}</b><ol>${x.steps.map(l=>`<li>${esc(l)}</li>`).join('')}</ol></div>`).join('')}`:''}`;
   return `<div class="qz qzx"><div class="qhr"><div class="qh">解説</div><button class="qzmin" data-qzex="0">閉じる ▼</button></div><div class="exd" style="max-height:60vh;overflow:auto;border:0;margin:0">${body}</div></div>`},
 scene(p,q){let s=init(p);for(const a of q.path.slice(0,q.step))s=apply(s,a);s.log=[];return s},
 
@@ -3006,8 +3007,9 @@ fromBank(b,lvl,mode){try{
 };
 // 解説(TJ 2026-12-04「タッチしたら見られる解説」): 解答の手順の途中で相手が別の返し方をした場合に、どう続ければ0にできるか。
 // 相手の伏せの判断がある所ごとに、選ばれなかった返し方を試し、その先の最善の手順をソルバーで書き出す
-GEN.explain=function(q,max=6){
-  const best=GEN.sv(q);let s=init(q);const out=[];
+GEN.explain=function(q,max=6,s0,path){
+  // s0/path を渡すと、その場面から(選択式なら選んだ手から)の分岐だけを出す
+  let s=s0||init(q);const best={path:path||GEN.sv(s).path};const out=[];
   const keep=l=>!/^[^:]*(を破壊|は戦闘では破壊されない|攻撃表示になった)$/.test(l);
   const when=p=>{const a=p.act;if(p.w==='atk')return s.mine[a.a].name+' の攻撃宣言時';if(p.w==='sum')return '召喚した時';
     if(a.t==='flip')return s.mine[a.a].name+' の反転召喚時';const c=(a.fs?s.myst:s.hand)[a.h];return c?c.name+(c.kind==='monster'?' の召喚時':' の発動時'):'発動時'};
