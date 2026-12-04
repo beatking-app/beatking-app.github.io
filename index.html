@@ -1754,7 +1754,7 @@ newPuzzle(){if(QZ.q&&!QZ.solved&&QZ.qid)QZ.streak(false);QZ.solved=false;QZ.stop
   window.RK?.setLevel?.(LVL[G.lvl].slice(1));window.RK?.onPuzzle?.(G.cur.id);QZ.q=null;QZ.ph='think';QZ.tried=[];QZ.pick=-1;QZ.info=null;QZ.watch=false;
   const fresh=!G.hist.length;
   setTimeout(()=>{if(QZ.qid!==G.cur?.id)return;if(!fresh){G.s=init(G.cur);G.hist=[];G.sel=null;render()}setTimeout(QZ.build,40)},0)},
-tap(id){if(QZ.ph!=='think'||!QZ.q)return;if(!QZ.rev)return QZ.show();QZ.mini=false;QZ.info=QZ.info===id?null:id;QZ.prompt()},
+tap(id){if(QZ.ph!=='think'||!QZ.q)return;if(!QZ.rev)return QZ.show();QZ.info=QZ.info===id?null:id;QZ.prompt()},
 go(i,watch){const o=QZ.q.opts[i];QZ.stop();QZ.fast=1; // TJ 2026-12-04: 再生はいつも早送りの速さ。早送り・結果へのボタンはなし
   QZ.pick=i;QZ.watch=!!watch;QZ.ph='play';QZ.info=null;
   G.s=QZ.scene(G.cur,QZ.q);G.hist=[];G.sel=null;
@@ -1789,8 +1789,9 @@ prompt(){
   if(QZ.ph==='think'){
     if(!QZ.rev)return hideSheet();
     // 選択肢を小さくたたんで盤面を見られる(TJ 2026-12-04)。たたんだバーをタップで戻す
-    if(QZ.mini&&!QZ.wide())return showSheet('<button class="qzbar" data-qzmini="0"><b>次の一手は?</b><span>選択肢を出す ▲</span></button>');
     let info='';if(QZ.info){const c=findCard(QZ.info);if(c)info=`<div class="qi"><b>${esc(c.name)}</b><div class="meta">${cardMeta(c,QZ.info)}</div>${esc(c.text||'')}</div>`}
+    // たたんでいる間にカードを触っても選択肢は開かず、カードの説明だけをバーの上に出す(TJ 2026-12-04)
+    if(QZ.mini&&!QZ.wide()){const bar='<button class="qzbar" data-qzmini="0"><b>次の一手は?</b><span>選択肢を出す ▲</span></button>';return showSheet(info?`<div class="qz">${info.replace('class="qi"','class="qi" style="margin:0 0 6px"')}${bar}</div>`:bar)}
     const pre=QZ.pre||[];
     showSheet(`<div class="qz${QZ.anim?' pop':''}"><div class="qhr"><div class="qh">次の一手は?</div><button class="qzmin" data-qzmini="1" aria-label="選択肢をたたんで盤面を見る">盤面を見る ▼</button></div>${pre.length?`<div class="qs">ここまで: ${pre.map(esc).join(' / ')}</div>`:'<div class="qs">ターンのはじめ</div>'}${info}
       <div class="qo">${q.opts.map((o,i)=>{const t=QZ.tried.includes(i);return`<button data-qzopt="${i}" ${t?'disabled':''}><i>${L[i]}</i>${esc(o.label)}${t?'<small>✕</small>':''}</button>`}).join('')}</div></div>`);return}
