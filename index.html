@@ -1651,13 +1651,14 @@ make(p){
 },
 // 問題の場面(正解手順を step 手目の直前まで進めた盤面)。説明文つきの盤面に手順を当て直す
 // 解説(TJ 2026-12-04「解説も出ない」): 正解の手順、ほかの選択肢がなぜ届かないか、伏せありなら相手の別の返し方。重いので押した時に計算
-explain(){const q=QZ.q,p=G.cur;if(q._ex)return q._ex;const L='ABC',ex={wrong:[],br:[]};
+explain(){const q=QZ.q,p=G.cur;if(q._ex)return q._ex;const L='ABC',ex={wrong:[],br:[],steps:null};
+  try{let x=init(p);for(const a of q.path)x=apply(x,a);if(x.lp<=0)ex.steps=x.log.filter(l=>!/を破壊$|は戦闘では破壊されない$|攻撃表示になった$/.test(l))}catch(e){}
   q.opts.forEach((o,i)=>{if(o.ok)return;try{let n=apply(QZ.scene(p,q),o.a);for(let k=0;n.pend&&k<8;k++)n=apply(n,worstOpp(n));
     const why=n.my<=0?'自分のLPが0になってしまう':'その後どう動いても、相手のLPが '+Math.max(0,n.lp-(n.my>0?GEN.sv(n).d:0))+' 残る';ex.wrong.push(L[i]+' '+o.label+':'+why)}catch(e){}});
   if(p.ost&&p.ost.length)try{ex.br=GEN.explain(p)}catch(e){}
   return q._ex=ex},
 exHTML(){const q=QZ.q,p=G.cur,ex=q._ex,L='ABC',ok=q.opts.findIndex(o=>o.ok);
-  const body=!ex?'<p class="exw">計算中…</p>':`<p><b>正解 ${L[ok]} ${esc(q.opts[ok].label)}</b></p><p>最初からの手順:</p><ol>${(p.sol||[]).map(l=>`<li>${esc(l)}</li>`).join('')}</ol>${ex.wrong.length?`<p><b>ほかの選択肢</b></p><ul>${ex.wrong.map(w=>`<li>${esc(w)}</li>`).join('')}</ul>`:''}${p.why?`<p class="exw">${esc(p.why)}</p>`:''}${ex.br.length?`<p><b>相手がほかの返し方をしたら</b></p>${ex.br.map(x=>`<div class="exi"><b>${esc(x.when)}に、${esc(x.what)}</b><ol>${x.steps.map(l=>`<li>${esc(l)}</li>`).join('')}</ol></div>`).join('')}`:''}`;
+  const body=!ex?'<p class="exw">計算中…</p>':`<p><b>正解 ${L[ok]} ${esc(q.opts[ok].label)}</b></p><p>最初からの手順:</p><ol>${(ex.steps||p.sol||[]).map(l=>`<li>${esc(l)}</li>`).join('')}</ol>${ex.wrong.length?`<p><b>ほかの選択肢</b></p><ul>${ex.wrong.map(w=>`<li>${esc(w)}</li>`).join('')}</ul>`:''}${p.why?`<p class="exw">${esc(p.why)}</p>`:''}${ex.br.length?`<p><b>相手がほかの返し方をしたら</b></p>${ex.br.map(x=>`<div class="exi"><b>${esc(x.when)}に、${esc(x.what)}</b><ol>${x.steps.map(l=>`<li>${esc(l)}</li>`).join('')}</ol></div>`).join('')}`:''}`;
   return `<div class="qz qzx"><div class="qhr"><div class="qh">解説</div><button class="qzmin" data-qzex="0">閉じる ▼</button></div><div class="exd" style="max-height:60vh;overflow:auto;border:0;margin:0">${body}</div></div>`},
 scene(p,q){let s=init(p);for(const a of q.path.slice(0,q.step))s=apply(s,a);s.log=[];return s},
 
