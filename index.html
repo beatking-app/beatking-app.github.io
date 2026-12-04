@@ -1850,7 +1850,7 @@ function setMode(m){
 }
 function worstOpp(s){let w=null,wd=Infinity;for(const o of legal(s)){let d;try{const n=apply(s,o);d=(s.lp-n.lp)+solve(n,new Map(),40000).d}catch(e){d=0}if(d<wd){wd=d;w=o}}return w}
 function trapBan(name){const f=fxLayer(),b=document.createElement('div');b.className='trapban';b.textContent='相手:「'+name+'」発動!';f.appendChild(b);
-  b.animate(RM.matches?[{opacity:0},{opacity:1,offset:.1},{opacity:1,offset:.8},{opacity:0}]:[{opacity:0,transform:'translate(-50%,-50%) scale(1.6)'},{opacity:1,transform:'translate(-50%,-50%) scale(1)',offset:.15},{opacity:1,offset:.8},{opacity:0,transform:'translate(-50%,-80%)'}],{duration:1600,easing:'ease-out'});setTimeout(()=>b.remove(),1650);HAP.buzz?.([30,40,30],[0])}
+  b.animate(RM.matches?[{opacity:0},{opacity:1,offset:.1},{opacity:1,offset:.8},{opacity:0}]:[{opacity:0,transform:'translate(-50%,-50%) scale(1.6)'},{opacity:1,transform:'translate(-50%,-50%) scale(1)',offset:.15},{opacity:1,offset:.8},{opacity:0,transform:'translate(-50%,-80%)'}],{duration:1600*fxK(),easing:'ease-out'});setTimeout(()=>b.remove(),1650*fxK());HAP.buzz?.([30,40,30],[0])}
 function act(a){
   const fx=fxBefore(a);
   G.hist.push(G.s);G.s=apply(G.s,a);G.sel=null;
@@ -1959,18 +1959,18 @@ function animLP(){
 }
 function hitLP(dmg,to){
   const dl=FX.delay||0; // 攻撃の動きがある時は、カードが当たった瞬間から減らす
-  Object.assign(LPA,{from:LPA.shown,trailFrom:Math.max(LPA.trail,LPA.shown),to,t0:performance.now()+dl,kill:to<=0,amp:to<=0?12:Math.min(9,3+dmg/450)});
+  const K=fxK();Object.assign(LPA,{from:LPA.shown,trailFrom:Math.max(LPA.trail,LPA.shown),to,t0:performance.now()+dl,kill:to<=0,amp:to<=0?12:Math.min(9,3+dmg/450),sp:1/K});
   const fire=()=>{const n=document.querySelector('.lp .num');
   if(n){const r=n.getBoundingClientRect(),f=fxLayer(),d=document.createElement('div');
     const br=document.querySelector('.lp .bar').getBoundingClientRect(),cx=br.left+br.width*(LPA.from+to)/2/(G.s.start||1);
-    d.className='dmg'+(LPA.kill?' kill':'');d.textContent='-'+dmg;d.style.left=Math.min(innerWidth-80,Math.max(80,cx))+'px';d.style.top=br.top+'px';f.appendChild(d);setTimeout(()=>d.remove(),1300);
-    if(LPA.kill&&!RM.matches){const fl=document.createElement('div');fl.className='flash';fl.style.setProperty('--x',r.left+r.width/2+'px');fl.style.setProperty('--y',r.top+r.height/2+'px');f.appendChild(fl);setTimeout(()=>fl.remove(),700)}}
+    d.className='dmg'+(LPA.kill?' kill':'');d.textContent='-'+dmg;d.style.left=Math.min(innerWidth-80,Math.max(80,cx))+'px';d.style.top=br.top+'px';if(K<1)d.style.animationDuration=1.2*K+'s';f.appendChild(d);setTimeout(()=>d.remove(),1300*K);
+    if(LPA.kill&&!RM.matches){const fl=document.createElement('div');fl.className='flash';fl.style.setProperty('--x',r.left+r.width/2+'px');fl.style.setProperty('--y',r.top+r.height/2+'px');if(K<1)fl.style.animationDuration=.6*K+'s';f.appendChild(fl);setTimeout(()=>fl.remove(),700*K)}}
   if(LPA.kill)HAP.buzz([70,50,70,50,260],[0,110,220]);else HAP.buzz([Math.round(Math.min(80,25+dmg/60))],dmg>=2000?[0,90]:[0]);};
   dl?setTimeout(fire,dl):fire();
   cancelAnimationFrame(LPA.raf);paintLP(dl?-1:0);LPA.raf=requestAnimationFrame(lpFrame);
 }
 function lpFrame(now){
-  const t=now-LPA.t0,rm=RM.matches,e3=p=>1-Math.pow(1-p,3),eio=p=>p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2,cl=x=>Math.min(1,Math.max(0,x));
+  const t=(now-LPA.t0)*(LPA.sp||1),rm=RM.matches,e3=p=>1-Math.pow(1-p,3),eio=p=>p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2,cl=x=>Math.min(1,Math.max(0,x));
   const p=cl((t-(rm?0:80))/(rm?150:720)),q=cl((t-(rm?0:380))/(rm?150:520));
   LPA.shown=LPA.from+(LPA.to-LPA.from)*e3(p);LPA.trail=LPA.trailFrom+(LPA.to-LPA.trailFrom)*eio(q);
   const end=LPA.kill?1300:950;
@@ -2000,43 +2000,45 @@ document.fonts&&document.fonts.ready.then(fitDef);
 
 // 攻撃の動き: 攻撃したカードが相手に飛んでいき、当たった所が光って揺れる。破壊されたカードは割れて飛び散る
 const IMPACT=240,FX={delay:0,from:null};
+// 選択式の自動再生中は演出を短くする(TJ 2026-12-04「早送りが通常くらいの速さで良い」)。早送りはさらに短く
+const fxK=()=>QZ.on&&QZ.ph==='play'?(QZ.fast?.3:.5):1;
 function ghost(html,r){const g=document.createElement('div');g.className='gh';g.style.cssText=`left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px`;g.innerHTML=html;const c=g.firstElementChild;c?.classList.remove('tgt','pick','hov','canatk','dtg');c?.removeAttribute('data-id');c?.style.removeProperty('visibility');c?.style.removeProperty('opacity');fxLayer().appendChild(g);return g}
 function fxBefore(a){
   // ダメージステップ: 当たる動きは「ダメージ計算へ」(t:'dmg')で出す。宣言した攻撃を印(dat/dtg)から組み立てる
   if(a.t==='dmg'&&G.s&&G.s.dstep){const s=G.s,d=s.dstep.act,mi=s.mine.findIndex(m=>m.dat),oj=s.opp.findIndex(o=>o.dtg);if(mi>=0&&(d.tgt==='direct'||oj>=0))a={t:'attack',a:mi,tgt:d.tgt==='direct'?'direct':'o'+oj}}
   FX.delay=0;if(RM.matches||!G.s||!(a.t==='attack'||a.t==='spell'&&!a.mode&&!a.rel)){FX.from=null;return null}
   const s=G.s,sn=(arr,p)=>arr.map((m,i)=>{const el=document.querySelector(`#board [data-id="${p}${i}"]`);return{name:m.name,r:el&&el.getBoundingClientRect(),html:el&&el.outerHTML}});
-  const o={a,opp:sn(s.opp,'o'),mine:sn(s.mine,'m'),lp:s.lp};
+  const o={a,opp:sn(s.opp,'o'),mine:sn(s.mine,'m'),lp:s.lp,k:fxK()};
   if(a.t==='attack'){const se=document.querySelector(`#board [data-id="m${a.a}"]`),te=document.querySelector(a.tgt==='direct'?'#board .lp':`#board [data-id="${a.tgt}"]`);
-    if(se&&te){o.src={r:FX.from||se.getBoundingClientRect(),html:se.outerHTML};o.tr=te.getBoundingClientRect();FX.delay=IMPACT}}
+    if(se&&te){o.src={r:FX.from||se.getBoundingClientRect(),html:se.outerHTML};o.tr=te.getBoundingClientRect();FX.delay=Math.round(IMPACT*o.k)}}
   FX.from=null;return o;
 }
 function fxAfter(o){
-  FX.delay=0;if(!o)return;
+  FX.delay=0;if(!o)return;const K=o.k||1,sh=g=>shatter(g,K);
   const s=G.s,match=(b,af)=>{let j=0;return b.map(x=>{let k=j;while(k<af.length&&af[k].name!==x.name)k++;if(k<af.length){j=k+1;return k}return -1})};
   const mo=match(o.opp,s.opp),mm=match(o.mine,s.mine),A=o.a.t==='attack'?o.a.a:-1;
   const gone=[...o.opp.filter((x,i)=>mo[i]<0),...o.mine.filter((x,i)=>mm[i]<0&&i!==A)].filter(x=>x.r).map(x=>ghost(x.html,x.r));
-  if(o.declare){gone.forEach(shatter);const e=mm[A]>=0&&document.querySelector(`#board [data-id="m${mm[A]}"]`);if(e&&o.tr){const r=e.getBoundingClientRect(),dx=o.tr.left+o.tr.width/2-r.left-r.width/2,dy=o.tr.top+o.tr.height/2-r.top-r.height/2;FX.until=performance.now()+420;e.animate([{transform:'none'},{transform:`translate(${(dx*.16).toFixed(1)}px,${(dy*.16-8).toFixed(1)}px) scale(1.06)`,offset:.5},{transform:'translateY(-8px)'}],{duration:420,easing:'cubic-bezier(.3,.7,.4,1)'})}HAP.buzz([14],[0]);return}
-  if(!o.src){gone.forEach(shatter);return}
-  FX.until=performance.now()+IMPACT+320;
+  if(o.declare){gone.forEach(sh);const e=mm[A]>=0&&document.querySelector(`#board [data-id="m${mm[A]}"]`);if(e&&o.tr){const r=e.getBoundingClientRect(),dx=o.tr.left+o.tr.width/2-r.left-r.width/2,dy=o.tr.top+o.tr.height/2-r.top-r.height/2;FX.until=performance.now()+420*K;e.animate([{transform:'none'},{transform:`translate(${(dx*.16).toFixed(1)}px,${(dy*.16-8).toFixed(1)}px) scale(1.06)`,offset:.5},{transform:'translateY(-8px)'}],{duration:420*K,easing:'cubic-bezier(.3,.7,.4,1)'})}HAP.buzz([14],[0]);return}
+  if(!o.src){gone.forEach(sh);return}
+  FX.until=performance.now()+(IMPACT+320)*K;
   const nid=mm[A]>=0?'m'+mm[A]:null,hideNew=()=>{const e=nid&&document.querySelector(`#board [data-id="${nid}"]`);if(e)e.style.visibility='hidden';return e};
   hideNew();
   const g=ghost(o.src.html,o.src.r),sr=o.src.r,tr=o.tr,dx=tr.left+tr.width/2-sr.left-sr.width/2,dy=tr.top+tr.height/2-sr.top-sr.height/2,k=o.a.tgt==='direct'?.86:.74,rot=dx>0?1:-1;
   const hit=`translate(${dx*k}px,${dy*k}px) rotate(${4*rot}deg) scale(1.1)`;
-  g.animate([{transform:'none'},{transform:`translate(${-dx*.07}px,${-dy*.07}px) rotate(${-7*rot}deg) scale(1.07)`,offset:.4},{transform:hit}],{duration:IMPACT,easing:'cubic-bezier(.55,0,.85,.35)',fill:'forwards'}).onfinish=()=>{
-    impactFx(tr,o);gone.forEach(shatter);
-    if(mm[A]<0){shatter(g);return}
+  g.animate([{transform:'none'},{transform:`translate(${-dx*.07}px,${-dy*.07}px) rotate(${-7*rot}deg) scale(1.07)`,offset:.4},{transform:hit}],{duration:IMPACT*K,easing:'cubic-bezier(.55,0,.85,.35)',fill:'forwards'}).onfinish=()=>{
+    impactFx(tr,o);gone.forEach(sh);
+    if(mm[A]<0){sh(g);return}
     const e=hideNew(),nr=e?e.getBoundingClientRect():sr;
-    g.animate([{transform:hit},{transform:`translate(${nr.left-sr.left}px,${nr.top-sr.top}px)`}],{duration:280,easing:'cubic-bezier(.2,.8,.3,1)',fill:'forwards'}).onfinish=()=>{g.remove();const e2=nid&&document.querySelector(`#board [data-id="${nid}"]`);if(e2)e2.style.visibility=''};
+    g.animate([{transform:hit},{transform:`translate(${nr.left-sr.left}px,${nr.top-sr.top}px)`}],{duration:280*K,easing:'cubic-bezier(.2,.8,.3,1)',fill:'forwards'}).onfinish=()=>{g.remove();const e2=nid&&document.querySelector(`#board [data-id="${nid}"]`);if(e2)e2.style.visibility=''};
   };
 }
 function impactFx(r,o){
   const f=fxLayer(),x=r.left+r.width/2,y=r.top+r.height/2;
-  for(const[c,kf,d]of[['burst',[{transform:'scale(.2)',opacity:1},{transform:'scale(1.5)',opacity:0}],340],['ringfx',[{transform:'scale(.3)',opacity:1},{transform:'scale(2.1)',opacity:0}],420]]){const b=document.createElement('div');b.className=c;b.style.left=x+'px';b.style.top=y+'px';f.appendChild(b);b.animate(kf,{duration:d,easing:'cubic-bezier(.2,.7,.3,1)',fill:'forwards'}).onfinish=()=>b.remove()}
-  if(o.a.tgt!=='direct'){const t=document.querySelector(`#board [data-id="${o.a.tgt}"]`);if(t&&t.isConnected&&findCard(o.a.tgt)?.name===o.opp[+o.a.tgt.slice(1)]?.name)t.animate([{transform:'none'},{transform:'translate(-7px,2px) rotate(-3deg)'},{transform:'translate(6px,-2px) rotate(2deg)'},{transform:'translate(-3px,1px)'},{transform:'none'}],{duration:320,easing:'ease-out'})}
+  for(const[c,kf,d]of[['burst',[{transform:'scale(.2)',opacity:1},{transform:'scale(1.5)',opacity:0}],340],['ringfx',[{transform:'scale(.3)',opacity:1},{transform:'scale(2.1)',opacity:0}],420]]){const b=document.createElement('div');b.className=c;b.style.left=x+'px';b.style.top=y+'px';f.appendChild(b);b.animate(kf,{duration:d*(o.k||1),easing:'cubic-bezier(.2,.7,.3,1)',fill:'forwards'}).onfinish=()=>b.remove()}
+  if(o.a.tgt!=='direct'){const t=document.querySelector(`#board [data-id="${o.a.tgt}"]`);if(t&&t.isConnected&&findCard(o.a.tgt)?.name===o.opp[+o.a.tgt.slice(1)]?.name)t.animate([{transform:'none'},{transform:'translate(-7px,2px) rotate(-3deg)'},{transform:'translate(6px,-2px) rotate(2deg)'},{transform:'translate(-3px,1px)'},{transform:'none'}],{duration:320*(o.k||1),easing:'ease-out'})}
   if(G.s.lp===o.lp)HAP.buzz([22],[0]);
 }
-function shatter(g){
+function shatter(g,K=1){
   const r=g.getBoundingClientRect(),f=fxLayer(),N=9,cx=44+Math.random()*12,cy=44+Math.random()*12,html=g.innerHTML;g.remove();
   const P=t=>{t=(t%1+1)%1;const q=t*4,i=Math.floor(q),u=(q-i)*100;return[[u,0],[100,u],[100-u,100],[0,100-u]][i]};
   const corners=[0,.25,.5,.75];
@@ -2046,7 +2048,7 @@ function shatter(g){
     const mx=pts.reduce((a,p)=>a+p[0],0)/pts.length-50,my=pts.reduce((a,p)=>a+p[1],0)/pts.length-50,len=Math.hypot(mx,my)||1;
     const p=document.createElement('div');p.className='gh';p.style.cssText=`left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;clip-path:polygon(${pts.map(q=>q[0].toFixed(1)+'% '+q[1].toFixed(1)+'%').join(',')})`;p.innerHTML=html;f.appendChild(p);
     const d=50+Math.random()*60,ex=mx/len*d,ey=my/len*d;
-    p.animate([{transform:'none',opacity:1,filter:'brightness(2.2)'},{transform:`translate(${ex*.35}px,${ey*.35}px)`,opacity:1,filter:'brightness(1.2)',offset:.25},{transform:`translate(${ex}px,${ey+70}px) rotate(${(Math.random()*2-1)*80}deg) scale(.85)`,opacity:0,filter:'brightness(1)'}],{duration:640+Math.random()*160,easing:'cubic-bezier(.2,.6,.4,1)',fill:'forwards'}).onfinish=()=>p.remove();
+    p.animate([{transform:'none',opacity:1,filter:'brightness(2.2)'},{transform:`translate(${ex*.35}px,${ey*.35}px)`,opacity:1,filter:'brightness(1.2)',offset:.25},{transform:`translate(${ex}px,${ey+70}px) rotate(${(Math.random()*2-1)*80}deg) scale(.85)`,opacity:0,filter:'brightness(1)'}],{duration:(640+Math.random()*160)*K,easing:'cubic-bezier(.2,.6,.4,1)',fill:'forwards'}).onfinish=()=>p.remove();
   }
 }
 // ドラッグで攻撃: 自分のモンスターを相手のモンスターか相手LPへ引っぱって離す(タップ2回でも同じ)
